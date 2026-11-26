@@ -24,7 +24,12 @@
       "emailPassword": true,
       "googleSignIn": {
         "oAuthBrandDisplayName": "WTP",
-        "supportEmail": "wentinckteo@gmail.com"
+        "supportEmail": "wentinckteo@gmail.com",
+        "authorizedRedirectUris": [
+          "https://wtp-microapps.firebaseapp.com/__/auth/handler",
+          "https://wtp-microapps.web.app/__/auth/handler",
+          "http://localhost:5173"
+        ]
       }
     }
   }

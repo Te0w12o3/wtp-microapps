@@ -38,6 +38,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function mapAuthError(err: unknown): string {
+  console.error('[WTP Auth]', err);
   const code = (err as { code?: string })?.code ?? '';
   switch (code) {
     case 'auth/email-already-in-use':
@@ -54,10 +55,20 @@ export function mapAuthError(err: unknown): string {
       return 'Se cerró la ventana de Google antes de completar el ingreso.';
     case 'auth/popup-blocked':
       return 'Tu navegador bloqueó la ventana emergente de Google. Permití popups para continuar.';
+    case 'auth/cancelled-popup-request':
+      return 'Ya hay una ventana de acceso abierta. Completala o cerrala e intentá de nuevo.';
+    case 'auth/unauthorized-domain':
+      return 'Este dominio no está autorizado en Firebase Auth (agregá "localhost" en Authentication → Settings → Authorized domains).';
+    case 'auth/operation-not-allowed':
+      return 'El proveedor de Google no está habilitado en Firebase Authentication.';
+    case 'auth/network-request-failed':
+      return 'Error de conexión con Firebase. Revisá tu internet o bloqueadores de anuncios.';
     case 'auth/too-many-requests':
       return 'Demasiados intentos seguidos. Esperá unos minutos antes de reintentar.';
     default:
-      return 'No pudimos completar la operación. Intentá nuevamente en unos segundos.';
+      return code
+        ? `No pudimos completar la operación (${code}).`
+        : 'No pudimos completar la operación. Intentá nuevamente en unos segundos.';
   }
 }
 
