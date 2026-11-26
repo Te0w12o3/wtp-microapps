@@ -1,0 +1,33 @@
+{
+  "projectId": "198948660140229580",
+  "projectName": "projects/198948660140229580",
+  "title": "WTP - Plataforma de Micro-Apps",
+  "designSystem": "assets/8f98188ff71b40e4a5865f2199e91f6b",
+  "designSystemName": "WTP Precision SaaS",
+  "screens": {
+    "landing": {
+      "id": "5bb51671fcd14636a7a4547196de7a55",
+      "name": "projects/198948660140229580/screens/5bb51671fcd14636a7a4547196de7a55",
+      "htmlFile": "projects/198948660140229580/files/60a844c7e84641e89dcc9780f81c658c",
+      "screenshotFile": "projects/198948660140229580/files/2f92928e683945d6a7ce7deb84ce9b13"
+    },
+    "auth": {
+      "id": "44180f3f95bf4db7803ae4cc5856345d",
+      "name": "projects/198948660140229580/screens/44180f3f95bf4db7803ae4cc5856345d",
+      "htmlFile": "projects/198948660140229580/files/73cb0740aa2f46868df4b1ea31fbaddc",
+      "screenshotFile": "projects/198948660140229580/files/c18f70c00e754ff09d7f3a6e34588445"
+    },
+    "checkout": {
+      "id": "b151b27188144e95b5318f4be2b800df",
+      "name": "projects/198948660140229580/screens/b151b27188144e95b5318f4be2b800df",
+      "htmlFile": "projects/198948660140229580/files/16d0c7cd98f545d3866dff902d5b41d8",
+      "screenshotFile": "projects/198948660140229580/files/2cb20fd818464a9c900102d32e2739e0"
+    },
+    "dashboard": {
+      "id": "6762e73365884ec38878460735329287",
+      "name": "projects/198948660140229580/screens/6762e73365884ec38878460735329287",
+      "htmlFile": "projects/198948660140229580/files/9bfa1d2d620c4058a8778151dc8b3899",
+      "screenshotFile": "projects/198948660140229580/files/49e2457b9ca54838b937805704995f8b"
+    }
+  }
+}

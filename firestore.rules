@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Project: wtp-microapps)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, must equal {uid})
+//   - email: string (required, size <= 254)
+//   - displayName: string (required, size <= 120)
+//   - photoURL: string (optional/nullable, size <= 500)
+//   - plan: string (required, in ['free', 'pro', 'studio'])
+//   - billingCycle: string (required, in ['monthly', 'annual'])
+//   - subscriptionStatus: string (required, in ['active', 'trial', 'canceled'])
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: payments
+// Document ID: {paymentId}
+// Fields:
+//   - userId: string (required, immutable, must equal request.auth.uid)
+//   - plan: string (required, in ['pro', 'studio'])
+//   - billingCycle: string (required, in ['monthly', 'annual'])
+//   - amount: number (required, int or float, >= 0)
+//   - currency: string (required, in ['ARS', 'USD'])
+//   - provider: string (required, in ['mercadopago_sandbox', 'card_sandbox', 'mercadopago'])
+//   - status: string (required, in ['approved', 'pending'])
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: microapps
+// Document ID: {appId}
+// Fields:
+//   - ownerId: string (required, immutable, must equal request.auth.uid)
+//   - name: string (required, size >= 2 && size <= 80)
+//   - slug: string (required, size >= 3 && size <= 60, matches ^[a-z0-9-]+$)
+//   - type: string (required, in ['appointments', 'quotes', 'deposits'])
+//   - status: string (required, in ['draft', 'active', 'paused'])
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      let allowedFields = [
+        'uid',
+        'email',
+        'displayName',
+        'photoURL',
+        'plan',
+        'billingCycle',
+        'subscriptionStatus',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'uid',
+        'email',
+        'displayName',
+        'plan',
+        'billingCycle',
+        'subscriptionStatus',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             data.uid is string && data.uid == uid &&
+             validStringLength(data.email, 0, 254) &&
+             validStringLength(data.displayName, 0, 120) &&
+             (!('photoURL' in data) || data.photoURL == null || validStringLength(data.photoURL, 0, 500)) &&
+             data.plan is string && data.plan in ['free', 'pro', 'studio'] &&
+             data.billingCycle is string && data.billingCycle in ['monthly', 'annual'] &&
+             data.subscriptionStatus is string && data.subscriptionStatus in ['active', 'trial', 'canceled'] &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      let fields = [
+        'userId',
+        'plan',
+        'billingCycle',
+        'amount',
+        'currency',
+        'provider',
+        'status',
+        'createdAt'
+      ];
+      return hasOnlyAllowedFields(fields) &&
+             hasRequiredFields(fields) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.plan is string && data.plan in ['pro', 'studio'] &&
+             data.billingCycle is string && data.billingCycle in ['monthly', 'annual'] &&
+             data.amount is number && data.amount >= 0 &&
+             data.currency is string && data.currency in ['ARS', 'USD'] &&
+             data.provider is string && data.provider in ['mercadopago_sandbox', 'card_sandbox', 'mercadopago'] &&
+             data.status is string && data.status in ['approved', 'pending'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMicroApp(data) {
+      let fields = [
+        'ownerId',
+        'name',
+        'slug',
+        'type',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(fields) &&
+             hasRequiredFields(fields) &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             validStringLength(data.name, 2, 80) &&
+             validStringLength(data.slug, 3, 60) &&
+             data.slug.matches('^[a-z0-9-]+$') &&
+             data.type is string && data.type in ['appointments', 'quotes', 'deposits'] &&
+             data.status is string && data.status in ['draft', 'active', 'paused'] &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser(request.resource.data, uid);
+      // TODO: Once real Mercado Pago webhooks / Cloud Functions are connected,
+      // restrict `plan`, `billingCycle`, and `subscriptionStatus` on update
+      // (e.g. via areImmutableFieldsUnchanged(['uid', 'createdAt', 'plan', 'billingCycle', 'subscriptionStatus']))
+      // so only the backend Admin SDK can modify subscription state.
+      allow update: if isOwner(uid) &&
+                       isValidUser(request.resource.data, uid) &&
+                       areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidPayment(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /microapps/{appId} {
+      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidMicroApp(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerId == request.auth.uid &&
+                       isValidMicroApp(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                       request.resource.data.ownerId == resource.data.ownerId &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
