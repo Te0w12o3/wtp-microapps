@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -14,7 +15,11 @@ import {
 import { BrandLogo } from '../components/BrandLogo';
 import { PLANS, formatARS, normalizeCycle, type BillingCycle } from '../config/plans';
 import { useAuth } from '../contexts/AuthContext';
-import { processSandboxCheckout, type PaymentMethodChoice } from '../services/payments';
+import {
+  processSandboxCheckout,
+  startMercadoPagoCheckout,
+  type PaymentMethodChoice,
+} from '../services/payments';
 
 export function CheckoutPage() {
   const [searchParams] = useSearchParams();
@@ -22,10 +27,12 @@ export function CheckoutPage() {
   const { user, refreshUserProfile } = useAuth();
 
   const initialPlan = searchParams.get('plan') === 'studio' ? 'studio' : 'pro';
+  const mpStatus = searchParams.get('status');
   const [selectedPlan, setSelectedPlan] = useState<'pro' | 'studio'>(initialPlan);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(normalizeCycle(searchParams.get('cycle')));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodChoice>('mercadopago');
   const [processing, setProcessing] = useState(false);
+  const [mpNotConfigured, setMpNotConfigured] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const plan = PLANS[selectedPlan];
@@ -33,7 +40,29 @@ export function CheckoutPage() {
   const totalToday = billingCycle === 'annual' ? plan.annualTotal : plan.monthlyPrice;
   const annualSavings = plan.monthlyPrice * 12 - plan.annualTotal;
 
-  const handleConfirm = async () => {
+  const handleRealMercadoPago = async () => {
+    if (!user) return;
+    setErrorMsg(null);
+    setMpNotConfigured(false);
+    setProcessing(true);
+    try {
+      const { initPoint } = await startMercadoPagoCheckout({
+        planId: selectedPlan,
+        billingCycle,
+      });
+      window.location.href = initPoint;
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      if (code === 'MP_NOT_CONFIGURED') {
+        setMpNotConfigured(true);
+      } else {
+        setErrorMsg('No pudimos iniciar el checkout de Mercado Pago. Podés reintentar o usar el modo prueba.');
+      }
+      setProcessing(false);
+    }
+  };
+
+  const handleSandboxConfirm = async () => {
     if (!user) return;
     setErrorMsg(null);
     setProcessing(true);
@@ -77,26 +106,35 @@ export function CheckoutPage() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-6">
-        {/* Sandbox Banner */}
+        {mpStatus === 'failure' && (
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-center gap-3 text-sm text-rose-800">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>El pago en Mercado Pago no se completó o fue cancelado. Podés intentar nuevamente cuando quieras.</span>
+          </div>
+        )}
+        {mpStatus === 'pending' && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3 text-sm text-amber-900">
+            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+            <span>Tu pago está pendiente de acreditación. Ni bien Mercado Pago lo apruebe se activará tu plan.</span>
+          </div>
+        )}
+
+        {/* Info Banner */}
         <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-blue-100 text-[#2563EB] flex items-center justify-center shrink-0">
-              <FlaskConical className="w-5 h-5" />
+              <Wallet className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#0F172A]">Modo Prueba Activo</span>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-[#2563EB] text-[11px] font-bold">
-                  Sandbox
-                </span>
-              </div>
+              <span className="text-sm font-bold text-[#0F172A]">Checkout integrado con Mercado Pago + Modo Prueba</span>
               <p className="text-xs text-slate-600 mt-0.5">
-                Podés simular la activación de tu membresía sin cargos reales. Listo para conectar Mercado Pago.
+                Si configuraste `MP_ACCESS_TOKEN` en Vercel, el botón principal abre Mercado Pago real; si todavía estás
+                probando localmente, podés activar en 1 clic sin cargo.
               </p>
             </div>
           </div>
           <Link to="/dashboard" className="text-xs font-semibold text-[#2563EB] hover:underline shrink-0">
-            Continuar con plan Inicial gratis →
+            Volver a mi panel →
           </Link>
         </div>
 
@@ -104,7 +142,7 @@ export function CheckoutPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Step 1: Plan & Frequency */}
+            {/* Step 1 */}
             <section className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -179,12 +217,12 @@ export function CheckoutPage() {
               </div>
             </section>
 
-            {/* Step 2: Payment Method */}
+            {/* Step 2 */}
             <section className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5 shadow-xs">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">Paso 2 de 2</span>
-                  <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">Método de pago seguro</h2>
+                  <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">Método de pago</h2>
                 </div>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] text-xs font-semibold">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
@@ -208,11 +246,11 @@ export function CheckoutPage() {
                       Mercado Pago
                     </span>
                     <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold">
-                      Recomendado
+                      Checkout Pro
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Saldo en cuenta, débito inmediato o transferencia sin recargos.
+                    Saldo en cuenta, débito, crédito o transferencia vía Checkout Pro oficial.
                   </p>
                 </button>
 
@@ -227,37 +265,15 @@ export function CheckoutPage() {
                 >
                   <div className="flex items-center gap-2 font-bold text-sm text-[#0F172A] mb-1.5">
                     <CreditCard className="w-4 h-4 text-[#2563EB]" />
-                    <span>Tarjeta de Crédito / Débito</span>
+                    <span>Simulación rápida (Sandbox)</span>
                   </div>
-                  <p className="text-xs text-slate-500">Visa, Mastercard o Amex en entorno de prueba seguro.</p>
+                  <p className="text-xs text-slate-500">Para probar la activación sin ingresar datos reales.</p>
                 </button>
               </div>
-
-              {paymentMethod === 'card' && (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
-                  <p className="text-xs text-slate-500">
-                    Vista previa del formulario de tarjeta (en modo Sandbox no se envían ni cobran datos reales).
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <input
-                      type="text"
-                      disabled
-                      value="4509 •••• •••• 8821"
-                      className="sm:col-span-2 h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono text-slate-500"
-                    />
-                    <input
-                      type="text"
-                      disabled
-                      value="12 / 29"
-                      className="h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono text-slate-500"
-                    />
-                  </div>
-                </div>
-              )}
             </section>
           </div>
 
-          {/* Right Column: Order Summary */}
+          {/* Right Column */}
           <div className="lg:col-span-5 lg:sticky lg:top-24">
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm space-y-5">
               <div className="flex items-center justify-between">
@@ -283,20 +299,14 @@ export function CheckoutPage() {
                     <span>-{formatARS(annualSavings)} ARS</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span>Procesamiento Sandbox</span>
-                  <span className="text-[#059669] font-semibold">$0 ARS</span>
-                </div>
               </div>
 
               <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
-                    Total simulado hoy
+                    Total a pagar
                   </span>
-                  <span className="text-xs text-slate-500">
-                    Equivale a {formatARS(monthlyEquivalent)} ARS / mes
-                  </span>
+                  <span className="text-xs text-slate-500">Equivale a {formatARS(monthlyEquivalent)} ARS / mes</span>
                 </div>
                 <div className="text-right">
                   <span className="text-2xl font-extrabold text-[#2563EB]">{formatARS(totalToday)}</span>
@@ -315,30 +325,55 @@ export function CheckoutPage() {
                   ))}
               </ul>
 
+              {mpNotConfigured && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+                  <p className="font-bold">Mercado Pago todavía no está configurado en este entorno</p>
+                  <p>
+                    Cargá <code>MP_ACCESS_TOKEN</code> y <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> en Vercel (ver{' '}
+                    <code>docs/DEPLOY_VERCEL.md</code>), o usá el botón de prueba debajo para activar el plan ahora.
+                  </p>
+                </div>
+              )}
+
               {errorMsg && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
                   {errorMsg}
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={processing}
-                onClick={handleConfirm}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
-              >
-                {processing ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Activando membresía...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Confirmar y activar plan</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
+              <div className="space-y-2.5">
+                {paymentMethod === 'mercadopago' && (
+                  <button
+                    type="button"
+                    disabled={processing}
+                    onClick={handleRealMercadoPago}
+                    className="w-full py-3.5 px-4 rounded-xl bg-[#009EE3] hover:bg-[#0088C7] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {processing ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <span>Pagar con Mercado Pago</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={handleSandboxConfirm}
+                  className={`w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer ${
+                    paymentMethod === 'card' || mpNotConfigured
+                      ? 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20'
+                      : 'bg-[#F8FAFC] hover:bg-slate-100 text-[#0F172A] border border-[#E2E8F0]'
+                  }`}
+                >
+                  <FlaskConical className="w-4 h-4" />
+                  <span>Simular activación ahora (Modo Prueba)</span>
+                </button>
+              </div>
 
               <p className="text-[11px] text-center text-slate-400">
                 Sin permanencia • Cancelás en 1 clic desde tu panel • Protección SSL 256-bit

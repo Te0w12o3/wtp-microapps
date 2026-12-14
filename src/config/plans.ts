@@ -15,6 +15,7 @@ export interface PlanDefinition {
   highlighted?: boolean;
   badge?: string;
   ctaLabel: string;
+  maxApps: number;
   maxAppsLabel: string;
   features: { label: string; included: boolean }[];
 }
@@ -30,6 +31,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     annualTotal: 0,
     currency: 'ARS',
     ctaLabel: 'Empezar gratis',
+    maxApps: 1,
     maxAppsLabel: '1 micro-app activa',
     features: [
       { label: '1 micro-app activa', included: true },
@@ -51,6 +53,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     highlighted: true,
     badge: 'Más elegido',
     ctaLabel: 'Elegir Profesional',
+    maxApps: 999,
     maxAppsLabel: 'Micro-apps ilimitadas',
     features: [
       { label: 'Micro-apps ilimitadas activas', included: true },
@@ -71,6 +74,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     annualTotal: 239040,
     currency: 'ARS',
     ctaLabel: 'Elegir Estudio',
+    maxApps: 999,
     maxAppsLabel: 'Hasta 5 profesionales o sedes',
     features: [
       { label: 'Hasta 5 profesionales o sedes', included: true },

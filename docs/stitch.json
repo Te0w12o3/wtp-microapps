@@ -28,6 +28,36 @@
       "name": "projects/198948660140229580/screens/6762e73365884ec38878460735329287",
       "htmlFile": "projects/198948660140229580/files/9bfa1d2d620c4058a8778151dc8b3899",
       "screenshotFile": "projects/198948660140229580/files/49e2457b9ca54838b937805704995f8b"
+    },
+    "app_config": {
+      "id": "e9b4dd9af9ee467ea849b97137f7ea85",
+      "name": "projects/198948660140229580/screens/e9b4dd9af9ee467ea849b97137f7ea85",
+      "htmlFile": "projects/198948660140229580/files/997cb729d5e34382a1802fc0e293c0e4",
+      "screenshotFile": "projects/198948660140229580/files/8b8bc51396714a8ba155398d71c18dbb"
+    },
+    "app_agenda": {
+      "id": "c08b302c7d3e488d982a83a902be7f4c",
+      "name": "projects/198948660140229580/screens/c08b302c7d3e488d982a83a902be7f4c",
+      "htmlFile": "projects/198948660140229580/files/c2d3bf6041744b3781d69a83a902be7f4c",
+      "screenshotFile": "projects/198948660140229580/files/0f97af3bcb7143c385236c9f7f399add"
+    },
+    "public_booking": {
+      "id": "84f61ae7cf174e848eab70df2533dbd0",
+      "name": "projects/198948660140229580/screens/84f61ae7cf174e848eab70df2533dbd0",
+      "htmlFile": "projects/198948660140229580/files/75410d55fa494924b61750b4d39d942f",
+      "screenshotFile": "projects/198948660140229580/files/c5cb9c9f69fa4cd39ae7d804c749df90"
+    },
+    "app_design_editor": {
+      "id": "8b8855bb71b546d38f56236717db839e",
+      "name": "projects/198948660140229580/screens/8b8855bb71b546d38f56236717db839e",
+      "htmlFile": "projects/198948660140229580/files/c4fe98340ea8401d8bcf2c88c616e788",
+      "screenshotFile": "projects/198948660140229580/files/d4b2c3189aee491bbffdb64450ba33d9"
+    },
+    "public_booking_wall": {
+      "id": "06f04504580c46c5a244b0bb24354dd6",
+      "name": "projects/198948660140229580/screens/06f04504580c46c5a244b0bb24354dd6",
+      "htmlFile": "projects/198948660140229580/files/0c87762896d240ceafd6fc73d39ef9f4",
+      "screenshotFile": "projects/198948660140229580/files/d3099c810ed0482fbb6865a491e278b8"
     }
   }
 }

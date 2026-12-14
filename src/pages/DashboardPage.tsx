@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
   CalendarCheck2,
   Check,
   CheckCircle2,
@@ -9,9 +10,14 @@ import {
   ExternalLink,
   Loader2,
   LogOut,
+  Palette,
+  PauseCircle,
+  PlayCircle,
   Plus,
+  Settings,
   ShieldCheck,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
@@ -20,8 +26,10 @@ import { PLANS, formatARS } from '../config/plans';
 import { useAuth } from '../contexts/AuthContext';
 import {
   createMicroApp,
+  deleteMicroApp,
   getUserMicroApps,
   sanitizeSlug,
+  toggleMicroAppStatus,
   type MicroAppItem,
   type MicroAppType,
 } from '../services/microapps';
@@ -41,6 +49,7 @@ export function DashboardPage() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [busyAppId, setBusyAppId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [appName, setAppName] = useState('');
@@ -51,6 +60,7 @@ export function DashboardPage() {
 
   const justActivated = searchParams.get('activated') === '1';
   const currentPlan = PLANS[profile?.plan ?? 'free'];
+  const reachedAppLimit = apps.length >= currentPlan.maxApps;
 
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
@@ -76,14 +86,24 @@ export function DashboardPage() {
     setAppSlug(sanitizeSlug(value));
   };
 
+  const handleOpenCreate = () => {
+    setCreateError(null);
+    setModalOpen(true);
+  };
+
   const handleCreateApp = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (reachedAppLimit) {
+      setCreateError(`Tu plan ${currentPlan.name} permite hasta ${currentPlan.maxApps} micro-app.`);
+      return;
+    }
     setCreateError(null);
     setCreating(true);
     try {
       const created = await createMicroApp({
         ownerId: user.uid,
+        ownerPlan: profile?.plan ?? 'free',
         name: appName,
         slug: appSlug,
         type: appType,
@@ -99,8 +119,33 @@ export function DashboardPage() {
     }
   };
 
+  const handleToggleStatus = async (item: MicroAppItem) => {
+    const nextStatus = item.status === 'active' ? 'paused' : 'active';
+    setBusyAppId(item.id);
+    try {
+      await toggleMicroAppStatus(item.id, item.slug, nextStatus);
+      setApps((prev) => prev.map((a) => (a.id === item.id ? { ...a, status: nextStatus } : a)));
+    } finally {
+      setBusyAppId(null);
+    }
+  };
+
+  const handleDeleteApp = async (item: MicroAppItem) => {
+    if (!window.confirm(`¿Eliminar "${item.name}"? Esta acción liberará el enlace /r/${item.slug}.`)) {
+      return;
+    }
+    setBusyAppId(item.id);
+    try {
+      await deleteMicroApp(item.id, item.slug);
+      setApps((prev) => prev.filter((a) => a.id !== item.id));
+    } finally {
+      setBusyAppId(null);
+    }
+  };
+
   const copyLink = (slug: string) => {
-    navigator.clipboard.writeText(`https://${BRAND_DOMAIN}/${slug}`);
+    const fullUrl = `${window.location.origin}/r/${slug}`;
+    navigator.clipboard.writeText(fullUrl);
     setCopiedSlug(slug);
     setTimeout(() => setCopiedSlug(null), 2000);
   };
@@ -141,8 +186,7 @@ export function DashboardPage() {
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
               <p className="text-sm font-medium text-[#065F46]">
-                ¡Tu plan <strong>{currentPlan.name}</strong> fue activado en modo prueba! Ya podés crear y configurar tu
-                primera Micro-App.
+                ¡Tu plan <strong>{currentPlan.name}</strong> quedó activo! Ya podés crear y administrar tus Micro-Apps.
               </p>
             </div>
             <button
@@ -167,13 +211,13 @@ export function DashboardPage() {
               Mi Espacio de Micro-Apps
             </h1>
             <p className="text-sm sm:text-base text-slate-600 mt-1">
-              Hola, {profile?.displayName ?? 'Profesional'}. Creá y administrá tus herramientas desde un solo lugar.
+              Hola, {profile?.displayName ?? 'Profesional'}. Creá, configurá y compartí tus herramientas desde aquí.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={handleOpenCreate}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-md shadow-blue-600/20 cursor-pointer self-start md:self-auto"
           >
             <Plus className="w-4 h-4" />
@@ -250,13 +294,13 @@ export function DashboardPage() {
               <div className="max-w-md mx-auto space-y-1.5">
                 <h3 className="text-base font-bold text-[#0F172A]">Todavía no creaste tu primera Micro-App</h3>
                 <p className="text-sm text-slate-600">
-                  Creá tu espacio de <strong>Agenda de Turnos + Google Calendar</strong> para reservar el nombre y enlace
-                  de tu negocio.
+                  Creá tu espacio de <strong>Agenda de Turnos + Google Calendar</strong> para empezar a recibir reservas
+                  sin responder mensajes.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setModalOpen(true)}
+                onClick={handleOpenCreate}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -265,55 +309,124 @@ export function DashboardPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {apps.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 shadow-xs hover:shadow-md transition-shadow"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shrink-0">
-                        <CalendarCheck2 className="w-5 h-5" />
+              {apps.map((item) => {
+                const isActive = item.status === 'active';
+                const isBusy = busyAppId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-11 h-11 rounded-xl text-white flex items-center justify-center shrink-0 overflow-hidden border border-black/5"
+                            style={{ backgroundColor: item.logoUrl ? '#FFFFFF' : item.theme?.primaryColor || '#2563EB' }}
+                          >
+                            {item.logoUrl ? (
+                              <img src={item.logoUrl} alt={item.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <CalendarCheck2 className="w-5 h-5" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-base font-bold text-[#0F172A] truncate">{item.name}</h3>
+                            <p className="text-xs text-slate-500">{APP_TYPE_LABELS[item.type]}</p>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold shrink-0 ${
+                            isActive
+                              ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#10B981]' : 'bg-slate-400'}`}
+                          />
+                          {isActive ? 'Activa' : 'Pausada'}
+                        </span>
                       </div>
-                      <div>
-                        <h3 className="text-base font-bold text-[#0F172A]">{item.name}</h3>
-                        <p className="text-xs text-slate-500">{APP_TYPE_LABELS[item.type]}</p>
+
+                      <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-semibold text-slate-700 truncate">
+                          {window.location.host}/r/{item.slug}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => copyLink(item.slug)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            {copiedSlug === item.slug ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                                <span>Copiado</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copiar</span>
+                              </>
+                            )}
+                          </button>
+                          <Link
+                            to={`/r/${item.slug}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold text-[#2563EB] hover:bg-blue-50"
+                            title="Abrir página pública de reservas"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Ver</span>
+                          </Link>
+                        </div>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                      Lista para configurar
-                    </span>
-                  </div>
 
-                  <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-semibold text-slate-700 truncate">
-                      https://{BRAND_DOMAIN}/{item.slug}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyLink(item.slug)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
-                    >
-                      {copiedSlug === item.slug ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#10B981]" />
-                          <span>Copiado</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copiar</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/app/${item.id}`}
+                          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors"
+                        >
+                          <Settings className="w-3.5 h-3.5" />
+                          <span>Administrar</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                        <Link
+                          to={`/app/${item.id}?tab=design`}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0F172A] text-xs font-semibold transition-colors"
+                        >
+                          <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
+                          <span>Diseño</span>
+                        </Link>
+                      </div>
 
-                  <p className="text-xs text-slate-500">
-                    Próximo paso: conectar Google Calendar API y cargar los servicios/horarios de atención.
-                  </p>
-                </div>
-              ))}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleToggleStatus(item)}
+                          className="p-2 rounded-lg border border-[#E2E8F0] text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                          title={isActive ? 'Pausar micro-app' : 'Reactivar micro-app'}
+                        >
+                          {isActive ? <PauseCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4 text-[#10B981]" />}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteApp(item)}
+                          className="p-2 rounded-lg border border-[#E2E8F0] text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                          title="Eliminar micro-app"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -330,7 +443,7 @@ export function DashboardPage() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
             >
               <CreditCard className="w-4 h-4" />
-              <span>Simular nuevo pago / cambiar plan</span>
+              <span>Cambiar plan / pagar membresía</span>
             </Link>
           </div>
 
@@ -361,7 +474,11 @@ export function DashboardPage() {
                         {formatARS(pay.amount)} {pay.currency}
                       </td>
                       <td className="py-3 px-4 text-slate-600">
-                        {pay.provider.includes('mercadopago') ? 'Mercado Pago (Sandbox)' : 'Tarjeta (Sandbox)'}
+                        {pay.provider === 'mercadopago'
+                          ? 'Mercado Pago'
+                          : pay.provider.includes('mercadopago')
+                            ? 'Mercado Pago (Sandbox)'
+                            : 'Tarjeta (Sandbox)'}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] text-xs font-semibold">
@@ -396,85 +513,114 @@ export function DashboardPage() {
               </button>
             </div>
 
-            {createError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
-                {createError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateApp} className="space-y-4">
-              <div>
-                <label htmlFor="appName" className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">
-                  Nombre de tu negocio o servicio
-                </label>
-                <input
-                  id="appName"
-                  type="text"
-                  value={appName}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="Ej. Masajes Sofía"
-                  className="w-full h-11 px-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="appSlug" className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">
-                  Tu enlace personalizado
-                </label>
-                <div className="flex items-center h-11 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 focus-within:ring-2 focus-within:ring-[#2563EB]/25 focus-within:border-[#2563EB]">
-                  <span className="text-xs font-mono text-slate-500 select-none">{BRAND_DOMAIN}/</span>
-                  <input
-                    id="appSlug"
-                    type="text"
-                    value={appSlug}
-                    onChange={(e) => setAppSlug(sanitizeSlug(e.target.value))}
-                    placeholder="masajes-sofia"
-                    className="w-full bg-transparent px-1 text-sm font-mono font-semibold text-[#0F172A] focus:outline-none"
-                    required
-                  />
+            {reachedAppLimit ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 space-y-1">
+                  <p className="font-bold">Alcanzaste el límite de tu Plan {currentPlan.name}</p>
+                  <p className="text-xs">
+                    El plan gratuito permite {currentPlan.maxApps} micro-app activa. Pasate a Profesional para crear
+                    micro-apps ilimitadas.
+                  </p>
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                  <Link
+                    to="/checkout?plan=pro"
+                    className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold"
+                  >
+                    Pasar a Plan Profesional
+                  </Link>
                 </div>
               </div>
+            ) : (
+              <>
+                {createError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                    {createError}
+                  </div>
+                )}
 
-              <div>
-                <label className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">Tipo de Micro-App</label>
-                <div className="space-y-2">
-                  <label className="flex items-start gap-3 p-3.5 rounded-xl border-2 border-[#2563EB] bg-blue-50/30 cursor-pointer">
+                <form onSubmit={handleCreateApp} className="space-y-4">
+                  <div>
+                    <label htmlFor="appName" className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">
+                      Nombre de tu negocio o servicio
+                    </label>
                     <input
-                      type="radio"
-                      name="appType"
-                      checked={appType === 'appointments'}
-                      onChange={() => setAppType('appointments')}
-                      className="mt-1"
+                      id="appName"
+                      type="text"
+                      value={appName}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      placeholder="Ej. Masajes Sofía"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB]"
+                      required
                     />
-                    <div>
-                      <p className="text-sm font-bold text-[#0F172A]">Agenda de Turnos + Google Calendar</p>
-                      <p className="text-xs text-slate-600">
-                        Reservas online, sincronización automática con Calendar y recordatorio por WhatsApp.
-                      </p>
-                    </div>
-                  </label>
-                </div>
-              </div>
+                  </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60 cursor-pointer"
-                >
-                  {creating && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Crear Micro-App</span>
-                </button>
-              </div>
-            </form>
+                  <div>
+                    <label htmlFor="appSlug" className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">
+                      Tu enlace personalizado
+                    </label>
+                    <div className="flex items-center h-11 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 focus-within:ring-2 focus-within:ring-[#2563EB]/25 focus-within:border-[#2563EB]">
+                      <span className="text-xs font-mono text-slate-500 select-none">{BRAND_DOMAIN}/r/</span>
+                      <input
+                        id="appSlug"
+                        type="text"
+                        value={appSlug}
+                        onChange={(e) => setAppSlug(sanitizeSlug(e.target.value))}
+                        placeholder="masajes-sofia"
+                        className="w-full bg-transparent px-1 text-sm font-mono font-semibold text-[#0F172A] focus:outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-[#0F172A] mb-1.5">
+                      Tipo de Micro-App
+                    </label>
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl border-2 border-[#2563EB] bg-blue-50/30 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="appType"
+                        checked={appType === 'appointments'}
+                        onChange={() => setAppType('appointments')}
+                        className="mt-1"
+                      />
+                      <div>
+                        <p className="text-sm font-bold text-[#0F172A]">Agenda de Turnos + Google Calendar</p>
+                        <p className="text-xs text-slate-600">
+                          Reservas online, sincronización automática con Calendar y recordatorio por WhatsApp.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={creating}
+                      className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                    >
+                      {creating && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>Crear Micro-App</span>
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

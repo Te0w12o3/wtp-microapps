@@ -9,7 +9,7 @@ import {
   where,
   type Timestamp,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { PLANS, type BillingCycle } from '../config/plans';
 
 export type PaymentMethodChoice = 'mercadopago' | 'card';
@@ -21,7 +21,7 @@ export interface PaymentRecord {
   billingCycle: BillingCycle;
   amount: number;
   currency: 'ARS';
-  provider: 'mercadopago_sandbox' | 'card_sandbox';
+  provider: 'mercadopago_sandbox' | 'card_sandbox' | 'mercadopago';
   status: 'approved' | 'pending';
   createdAt?: Timestamp;
 }
@@ -33,11 +33,40 @@ export interface SandboxCheckoutInput {
   paymentMethod: PaymentMethodChoice;
 }
 
-/**
- * Simula un cobro aprobado en modo Sandbox y activa el plan en Firestore.
- * Punto de reemplazo futuro: crear preferencia/suscripción vía Cloud Function de Mercado Pago
- * y actualizar `users/{uid}` desde el webhook oficial en lugar del cliente.
- */
+export async function startMercadoPagoCheckout(input: {
+  planId: 'pro' | 'studio';
+  billingCycle: BillingCycle;
+}): Promise<{ initPoint: string; sandboxInitPoint: string }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error('AUTH_REQUIRED');
+  }
+  const idToken = await currentUser.getIdToken();
+
+  const res = await fetch('/api/mp/create-preference', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (res.status === 404 || res.status === 503) {
+    throw new Error('MP_NOT_CONFIGURED');
+  }
+
+  if (!res.ok) {
+    const errData = (await res.json().catch(() => ({}))) as { error?: string };
+    if (errData.error === 'MP_NOT_CONFIGURED') {
+      throw new Error('MP_NOT_CONFIGURED');
+    }
+    throw new Error('MP_CHECKOUT_ERROR');
+  }
+
+  return (await res.json()) as { initPoint: string; sandboxInitPoint: string };
+}
+
 export async function processSandboxCheckout({
   uid,
   planId,

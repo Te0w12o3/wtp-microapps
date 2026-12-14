@@ -33,12 +33,90 @@ rules_version = '2';
 // Document ID: {appId}
 // Fields:
 //   - ownerId: string (required, immutable, must equal request.auth.uid)
-//   - name: string (required, size >= 2 && size <= 80)
-//   - slug: string (required, size >= 3 && size <= 60, matches ^[a-z0-9-]+$)
+//   - name: string (required, size 2..80)
+//   - slug: string (required, size 3..60, matches ^[a-z0-9-]+$)
 //   - type: string (required, in ['appointments', 'quotes', 'deposits'])
 //   - status: string (required, in ['draft', 'active', 'paused'])
+//   - description: string (optional, size <= 300)
+//   - whatsapp: string (optional, size <= 25)
+//   - notificationEmail: string (optional, size 0..254, private — never mirrored to slugs)
+//   - bufferMinutes: int (optional, 0..120)
+//   - services: list (optional, size <= 50)
+//   - weeklySchedule: map (optional, keys <= 20)
+//   - blockedDates: list (optional, size <= 100)
+//   - calendarConnected: bool (optional)
+//   - depositConfig: map (optional, keys: enabled, type, value, alias, cbu, holderName, instructions)
+//   - logoUrl: string (optional, size 0..150000)
+//   - coverUrl: string (optional, size 0..300000)
+//   - location: string (optional, size 0..120)
+//   - instagram: string (optional, size 0..60)
+//   - theme: map (optional, keys: primaryColor, backgroundColor, buttonStyle, coverGradient)
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (required)
+//
+// Collection: slugs (Public micro-app configuration mirror; excludes private fields like notificationEmail)
+// Document ID: {slug} (matches slug field on create)
+// Fields:
+//   - slug: string (required, immutable, size 3..60, matches ^[a-z0-9-]+$)
+//   - appId: string (required, immutable, size 1..128)
+//   - ownerId: string (required, immutable, must equal request.auth.uid)
+//   - name: string (required, size 2..80)
+//   - status: string (required, in ['draft', 'active', 'paused'])
+//   - description: string (optional, size <= 300)
+//   - whatsapp: string (optional, size <= 25)
+//   - bufferMinutes: int (optional, 0..120)
+//   - ownerPlan: string (optional, in ['free', 'pro', 'studio'])
+//   - services: list (optional, size <= 50)
+//   - weeklySchedule: map (optional, keys <= 20)
+//   - blockedDates: list (optional, size <= 100)
+//   - calendarConnected: bool (optional)
+//   - depositConfig: map (optional, keys: enabled, type, value, alias, cbu, holderName, instructions)
+//   - logoUrl: string (optional, size 0..150000)
+//   - coverUrl: string (optional, size 0..300000)
+//   - location: string (optional, size 0..120)
+//   - instagram: string (optional, size 0..60)
+//   - theme: map (optional, keys: primaryColor, backgroundColor, buttonStyle, coverGradient)
+//   - updatedAt: timestamp (required)
+//
+// Collection: bookings (Client appointments with PII)
+// Document ID: {bookingId}
+// Fields:
+//   - appId: string (required, immutable, size 1..128)
+//   - slug: string (required, immutable, size 3..60, matches ^[a-z0-9-]+$)
+//   - ownerId: string (required, immutable, size 1..128)
+//   - serviceId: string (required, size 1..64)
+//   - serviceName: string (required, size 1..100)
+//   - durationMin: int (required, 5..480)
+//   - price: number (required, >= 0)
+//   - date: string (required, YYYY-MM-DD)
+//   - startTime: string (required, HH:MM)
+//   - endTime: string (required, HH:MM)
+//   - clientName: string (required, size 2..80)
+//   - clientPhone: string (required, size 6..30)
+//   - clientEmail: string (optional, size 0..254)
+//   - notes: string (required, size 0..300)
+//   - status: string (required, 'confirmed' | 'pending_deposit' on create; 'confirmed' | 'pending_deposit' | 'canceled' on update)
+//   - depositRequired: bool (optional)
+//   - depositAmount: number (optional, 0..10000000)
+//   - confirmationEmailSent: bool (optional, absent or false on create; immutable on client update; stamped by Admin SDK)
+//   - depositEmailSent: bool (optional, absent or false on create; immutable on client update; stamped by Admin SDK)
+//   - calendarEventId: null on create; null | string on update
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: occupiedSlots (Public non-PII slot lock documents)
+// Document ID: {slotId}
+// Fields:
+//   - appId: string (required, immutable, size 1..128)
+//   - ownerId: string (required, immutable, size 1..128)
+//   - date: string (required, YYYY-MM-DD)
+//   - startTime: string (required, HH:MM)
+//   - endTime: string (required, HH:MM)
+//   - durationMin: int (required, 5..480)
+//   - status: string (required, in ['booked', 'blocked'])
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: calendarTokens (Admin SDK only)
+// Document ID: {appId}
 //
 // ===============================================================
 
@@ -71,6 +149,40 @@ service cloud.firestore {
 
     function validStringLength(value, minLen, maxLen) {
       return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isValidSlugFormat(value) {
+      return validStringLength(value, 3, 60) && value.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidShortDate(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeHHMM(value) {
+      return value is string && value.matches('^[0-9]{2}:[0-9]{2}$');
+    }
+
+    function isValidTheme(theme) {
+      return theme is map &&
+             theme.keys().hasOnly(['primaryColor', 'backgroundColor', 'buttonStyle', 'coverGradient']) &&
+             (!('primaryColor' in theme) || (theme.primaryColor is string && theme.primaryColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+             (!('backgroundColor' in theme) || (theme.backgroundColor is string && theme.backgroundColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+             (!('buttonStyle' in theme) || (theme.buttonStyle is string && theme.buttonStyle in ['rounded', 'pill', 'sharp'])) &&
+             (!('coverGradient' in theme) || (theme.coverGradient is string && theme.coverGradient in ['ocean', 'rose', 'sage', 'sand', 'violet', 'slate']));
+    }
+
+    function isValidDepositConfig(cfg) {
+      return cfg is map &&
+             cfg.keys().hasOnly(['enabled', 'type', 'value', 'alias', 'cbu', 'holderName', 'instructions']) &&
+             (!('enabled' in cfg) || cfg.enabled is bool) &&
+             (!('type' in cfg) || (cfg.type is string && cfg.type in ['percentage', 'fixed'])) &&
+             (!('value' in cfg) || (cfg.value is number && cfg.value >= 0 && cfg.value <= 10000000)) &&
+             (!('type' in cfg) || cfg.type != 'percentage' || !('value' in cfg) || cfg.value <= 100) &&
+             (!('alias' in cfg) || validStringLength(cfg.alias, 0, 80)) &&
+             (!('cbu' in cfg) || validStringLength(cfg.cbu, 0, 30)) &&
+             (!('holderName' in cfg) || validStringLength(cfg.holderName, 0, 80)) &&
+             (!('instructions' in cfg) || validStringLength(cfg.instructions, 0, 240));
     }
 
     // ===============================================================
@@ -135,8 +247,29 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    function isValidMicroAppConfigFields(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid &&
+             validStringLength(data.name, 2, 80) &&
+             isValidSlugFormat(data.slug) &&
+             data.status is string && data.status in ['draft', 'active', 'paused'] &&
+             (!('description' in data) || validStringLength(data.description, 0, 300)) &&
+             (!('whatsapp' in data) || validStringLength(data.whatsapp, 0, 25)) &&
+             (!('bufferMinutes' in data) || (data.bufferMinutes is int && data.bufferMinutes >= 0 && data.bufferMinutes <= 120)) &&
+             (!('services' in data) || (data.services is list && data.services.size() <= 50)) &&
+             (!('weeklySchedule' in data) || (data.weeklySchedule is map && data.weeklySchedule.keys().size() <= 20)) &&
+             (!('blockedDates' in data) || (data.blockedDates is list && data.blockedDates.size() <= 100)) &&
+             (!('calendarConnected' in data) || data.calendarConnected is bool) &&
+             (!('depositConfig' in data) || isValidDepositConfig(data.depositConfig)) &&
+             (!('logoUrl' in data) || validStringLength(data.logoUrl, 0, 150000)) &&
+             (!('coverUrl' in data) || validStringLength(data.coverUrl, 0, 300000)) &&
+             (!('location' in data) || validStringLength(data.location, 0, 120)) &&
+             (!('instagram' in data) || validStringLength(data.instagram, 0, 60)) &&
+             (!('theme' in data) || isValidTheme(data.theme)) &&
+             data.updatedAt is timestamp;
+    }
+
     function isValidMicroApp(data) {
-      let fields = [
+      let requiredFields = [
         'ownerId',
         'name',
         'slug',
@@ -145,16 +278,176 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedFields = [
+        'ownerId',
+        'name',
+        'slug',
+        'type',
+        'status',
+        'description',
+        'whatsapp',
+        'notificationEmail',
+        'bufferMinutes',
+        'services',
+        'weeklySchedule',
+        'blockedDates',
+        'calendarConnected',
+        'depositConfig',
+        'logoUrl',
+        'coverUrl',
+        'location',
+        'instagram',
+        'theme',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isValidMicroAppConfigFields(data) &&
+             (!('notificationEmail' in data) || validStringLength(data.notificationEmail, 0, 254)) &&
+             data.type is string && data.type in ['appointments', 'quotes', 'deposits'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSlugDoc(data) {
+      let requiredFields = [
+        'slug',
+        'appId',
+        'ownerId',
+        'name',
+        'status',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'slug',
+        'appId',
+        'ownerId',
+        'name',
+        'description',
+        'whatsapp',
+        'bufferMinutes',
+        'ownerPlan',
+        'status',
+        'services',
+        'weeklySchedule',
+        'blockedDates',
+        'calendarConnected',
+        'depositConfig',
+        'logoUrl',
+        'coverUrl',
+        'location',
+        'instagram',
+        'theme',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isValidMicroAppConfigFields(data) &&
+             validStringLength(data.appId, 1, 128) &&
+             (!('ownerPlan' in data) || (data.ownerPlan is string && data.ownerPlan in ['free', 'pro', 'studio']));
+    }
+
+    function isValidBookingBase(data) {
+      let requiredFields = [
+        'appId',
+        'slug',
+        'ownerId',
+        'serviceId',
+        'serviceName',
+        'durationMin',
+        'price',
+        'date',
+        'startTime',
+        'endTime',
+        'clientName',
+        'clientPhone',
+        'notes',
+        'status',
+        'calendarEventId',
+        'createdAt'
+      ];
+      let allowedFields = [
+        'appId',
+        'slug',
+        'ownerId',
+        'serviceId',
+        'serviceName',
+        'durationMin',
+        'price',
+        'date',
+        'startTime',
+        'endTime',
+        'clientName',
+        'clientPhone',
+        'clientEmail',
+        'notes',
+        'status',
+        'depositRequired',
+        'depositAmount',
+        'confirmationEmailSent',
+        'depositEmailSent',
+        'calendarEventId',
+        'createdAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             validStringLength(data.appId, 1, 128) &&
+             isValidSlugFormat(data.slug) &&
+             validStringLength(data.ownerId, 1, 128) &&
+             validStringLength(data.serviceId, 1, 64) &&
+             validStringLength(data.serviceName, 1, 100) &&
+             data.durationMin is int && data.durationMin >= 5 && data.durationMin <= 480 &&
+             data.price is number && data.price >= 0 &&
+             isValidShortDate(data.date) &&
+             isValidTimeHHMM(data.startTime) &&
+             isValidTimeHHMM(data.endTime) &&
+             validStringLength(data.clientName, 2, 80) &&
+             validStringLength(data.clientPhone, 6, 30) &&
+             (!('clientEmail' in data) || validStringLength(data.clientEmail, 0, 254)) &&
+             validStringLength(data.notes, 0, 300) &&
+             (!('depositRequired' in data) || data.depositRequired is bool) &&
+             (!('depositAmount' in data) || (data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 10000000)) &&
+             (!('confirmationEmailSent' in data) || data.confirmationEmailSent is bool) &&
+             (!('depositEmailSent' in data) || data.depositEmailSent is bool) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidBookingCreate(data) {
+      return isValidBookingBase(data) &&
+             data.status is string && data.status in ['confirmed', 'pending_deposit'] &&
+             (!('depositRequired' in data) || !data.depositRequired || data.status == 'pending_deposit') &&
+             (!('confirmationEmailSent' in data) || data.confirmationEmailSent == false) &&
+             (!('depositEmailSent' in data) || data.depositEmailSent == false) &&
+             data.calendarEventId == null;
+    }
+
+    function isValidBookingUpdate(data) {
+      return isValidBookingBase(data) &&
+             data.status is string && data.status in ['confirmed', 'pending_deposit', 'canceled'] &&
+             (data.calendarEventId == null || validStringLength(data.calendarEventId, 0, 512));
+    }
+
+    function isValidOccupiedSlot(data) {
+      let fields = [
+        'appId',
+        'ownerId',
+        'date',
+        'startTime',
+        'endTime',
+        'durationMin',
+        'status',
+        'createdAt'
+      ];
       return hasOnlyAllowedFields(fields) &&
              hasRequiredFields(fields) &&
-             data.ownerId is string && data.ownerId == request.auth.uid &&
-             validStringLength(data.name, 2, 80) &&
-             validStringLength(data.slug, 3, 60) &&
-             data.slug.matches('^[a-z0-9-]+$') &&
-             data.type is string && data.type in ['appointments', 'quotes', 'deposits'] &&
-             data.status is string && data.status in ['draft', 'active', 'paused'] &&
-             data.createdAt is timestamp &&
-             data.updatedAt is timestamp;
+             validStringLength(data.appId, 1, 128) &&
+             validStringLength(data.ownerId, 1, 128) &&
+             isValidShortDate(data.date) &&
+             isValidTimeHHMM(data.startTime) &&
+             isValidTimeHHMM(data.endTime) &&
+             data.durationMin is int && data.durationMin >= 5 && data.durationMin <= 480 &&
+             data.status is string && data.status in ['booked', 'blocked'] &&
+             data.createdAt is timestamp;
     }
 
     // ===============================================================
@@ -184,7 +477,9 @@ service cloud.firestore {
 
     match /microapps/{appId} {
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && isValidMicroApp(request.resource.data);
+      allow create: if isAuthenticated() &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       isValidMicroApp(request.resource.data);
       allow update: if isAuthenticated() &&
                        resource.data.ownerId == request.auth.uid &&
                        isValidMicroApp(request.resource.data) &&
@@ -192,6 +487,42 @@ service cloud.firestore {
                        request.resource.data.ownerId == resource.data.ownerId &&
                        request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /slugs/{slug} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       request.resource.data.slug == slug &&
+                       isValidSlugDoc(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerId == request.auth.uid &&
+                       isValidSlugDoc(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['ownerId', 'appId', 'slug']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /bookings/{bookingId} {
+      allow create: if isValidBookingCreate(request.resource.data);
+      allow read, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerId == request.auth.uid &&
+                       isValidBookingUpdate(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['appId', 'slug', 'ownerId', 'createdAt', 'confirmationEmailSent', 'depositEmailSent']);
+    }
+
+    match /occupiedSlots/{slotId} {
+      allow read: if true;
+      allow create: if isValidOccupiedSlot(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerId == request.auth.uid &&
+                       isValidOccupiedSlot(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['appId', 'ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /calendarTokens/{appId} {
+      allow read, write: if false;
     }
 
     // Default deny catch-all
