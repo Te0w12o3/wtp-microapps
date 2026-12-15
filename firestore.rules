@@ -11,21 +11,21 @@ rules_version = '2';
 //   - email: string (required, size <= 254)
 //   - displayName: string (required, size <= 120)
 //   - photoURL: string (optional/nullable, size <= 500)
-//   - plan: string (required, in ['free', 'pro', 'studio'])
-//   - billingCycle: string (required, in ['monthly', 'annual'])
-//   - subscriptionStatus: string (required, in ['active', 'trial', 'canceled'])
+//   - plan: string (required, 'free' on create; immutable by client, updated only by Admin SDK /api/mp/webhook)
+//   - billingCycle: string (required, in ['monthly', 'annual']; immutable by client, updated only by Admin SDK /api/mp/webhook)
+//   - subscriptionStatus: string (required, 'active' on create; immutable by client, updated only by Admin SDK /api/mp/webhook)
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (required)
 //
-// Collection: payments
+// Collection: payments (Admin SDK write-only via /api/mp/webhook; client read by owner only)
 // Document ID: {paymentId}
 // Fields:
-//   - userId: string (required, immutable, must equal request.auth.uid)
+//   - userId: string (required, immutable, matches owner UID)
 //   - plan: string (required, in ['pro', 'studio'])
 //   - billingCycle: string (required, in ['monthly', 'annual'])
 //   - amount: number (required, int or float, >= 0)
 //   - currency: string (required, in ['ARS', 'USD'])
-//   - provider: string (required, in ['mercadopago_sandbox', 'card_sandbox', 'mercadopago'])
+//   - provider: string (required, in ['mercadopago', 'mercadopago_sandbox', 'card_sandbox'])
 //   - status: string (required, in ['approved', 'pending'])
 //   - createdAt: timestamp (required, immutable)
 //
@@ -222,29 +222,6 @@ service cloud.firestore {
              data.subscriptionStatus is string && data.subscriptionStatus in ['active', 'trial', 'canceled'] &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
-    }
-
-    function isValidPayment(data) {
-      let fields = [
-        'userId',
-        'plan',
-        'billingCycle',
-        'amount',
-        'currency',
-        'provider',
-        'status',
-        'createdAt'
-      ];
-      return hasOnlyAllowedFields(fields) &&
-             hasRequiredFields(fields) &&
-             data.userId is string && data.userId == request.auth.uid &&
-             data.plan is string && data.plan in ['pro', 'studio'] &&
-             data.billingCycle is string && data.billingCycle in ['monthly', 'annual'] &&
-             data.amount is number && data.amount >= 0 &&
-             data.currency is string && data.currency in ['ARS', 'USD'] &&
-             data.provider is string && data.provider in ['mercadopago_sandbox', 'card_sandbox', 'mercadopago'] &&
-             data.status is string && data.status in ['approved', 'pending'] &&
-             data.createdAt is timestamp;
     }
 
     function isValidMicroAppConfigFields(data) {
@@ -456,14 +433,13 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isOwner(uid);
-      allow create: if isOwner(uid) && isValidUser(request.resource.data, uid);
-      // TODO: Once real Mercado Pago webhooks / Cloud Functions are connected,
-      // restrict `plan`, `billingCycle`, and `subscriptionStatus` on update
-      // (e.g. via areImmutableFieldsUnchanged(['uid', 'createdAt', 'plan', 'billingCycle', 'subscriptionStatus']))
-      // so only the backend Admin SDK can modify subscription state.
+      allow create: if isOwner(uid) &&
+                       isValidUser(request.resource.data, uid) &&
+                       request.resource.data.plan == 'free' &&
+                       request.resource.data.subscriptionStatus == 'active';
       allow update: if isOwner(uid) &&
                        isValidUser(request.resource.data, uid) &&
-                       areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+                       areImmutableFieldsUnchanged(['uid', 'createdAt', 'plan', 'billingCycle', 'subscriptionStatus']) &&
                        request.resource.data.uid == resource.data.uid &&
                        request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
@@ -471,7 +447,8 @@ service cloud.firestore {
 
     match /payments/{paymentId} {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && isValidPayment(request.resource.data);
+      // Only backend Admin SDK (/api/mp/webhook) may create payment records.
+      allow create: if false;
       allow update, delete: if false;
     }
 

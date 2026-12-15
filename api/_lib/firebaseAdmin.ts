@@ -6,8 +6,8 @@ import { getFirestore } from 'firebase-admin/firestore';
 function getFirebaseAdminApp(): App {
   if (getApps().length > 0) return getApps()[0];
 
-  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (rawJson) {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawJson && rawJson.startsWith('{')) {
     const parsed = JSON.parse(rawJson);
     if (typeof parsed.private_key === 'string') {
       parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');

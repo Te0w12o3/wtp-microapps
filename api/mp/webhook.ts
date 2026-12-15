@@ -15,8 +15,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
-  const mpToken = process.env.MP_ACCESS_TOKEN;
-  if (!mpToken) {
+  const mpToken = process.env.MP_ACCESS_TOKEN?.trim();
+  if (!mpToken || mpToken.startsWith('PEGAR_AQUI')) {
     return res.status(200).json({ ignored: true, reason: 'MP_NOT_CONFIGURED' });
   }
 

@@ -1,18 +1,12 @@
 import {
-  addDoc,
   collection,
-  doc,
   getDocs,
   query,
-  serverTimestamp,
-  updateDoc,
   where,
   type Timestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { PLANS, type BillingCycle } from '../config/plans';
-
-export type PaymentMethodChoice = 'mercadopago' | 'card';
+import type { BillingCycle } from '../config/plans';
 
 export interface PaymentRecord {
   id: string;
@@ -26,17 +20,10 @@ export interface PaymentRecord {
   createdAt?: Timestamp;
 }
 
-export interface SandboxCheckoutInput {
-  uid: string;
-  planId: 'pro' | 'studio';
-  billingCycle: BillingCycle;
-  paymentMethod: PaymentMethodChoice;
-}
-
 export async function startMercadoPagoCheckout(input: {
   planId: 'pro' | 'studio';
   billingCycle: BillingCycle;
-}): Promise<{ initPoint: string; sandboxInitPoint: string }> {
+}): Promise<{ checkoutUrl: string; initPoint: string; sandboxInitPoint: string }> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
     throw new Error('AUTH_REQUIRED');
@@ -64,38 +51,7 @@ export async function startMercadoPagoCheckout(input: {
     throw new Error('MP_CHECKOUT_ERROR');
   }
 
-  return (await res.json()) as { initPoint: string; sandboxInitPoint: string };
-}
-
-export async function processSandboxCheckout({
-  uid,
-  planId,
-  billingCycle,
-  paymentMethod,
-}: SandboxCheckoutInput): Promise<{ paymentId: string; amount: number }> {
-  const plan = PLANS[planId];
-  const amount = billingCycle === 'annual' ? plan.annualTotal : plan.monthlyPrice;
-  const provider = paymentMethod === 'mercadopago' ? 'mercadopago_sandbox' : 'card_sandbox';
-
-  const paymentDoc = await addDoc(collection(db, 'payments'), {
-    userId: uid,
-    plan: planId,
-    billingCycle,
-    amount,
-    currency: 'ARS',
-    provider,
-    status: 'approved',
-    createdAt: serverTimestamp(),
-  });
-
-  await updateDoc(doc(db, 'users', uid), {
-    plan: planId,
-    billingCycle,
-    subscriptionStatus: 'active',
-    updatedAt: serverTimestamp(),
-  });
-
-  return { paymentId: paymentDoc.id, amount };
+  return (await res.json()) as { checkoutUrl: string; initPoint: string; sandboxInitPoint: string };
 }
 
 export async function getUserPayments(uid: string): Promise<PaymentRecord[]> {

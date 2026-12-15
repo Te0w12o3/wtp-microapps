@@ -105,7 +105,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
     const senderName = process.env.BREVO_SENDER_NAME?.trim() || 'WTP Turnos';
 
-    if (!apiKey || !senderEmail) {
+    if (!apiKey || apiKey.startsWith('PEGAR_AQUI') || !senderEmail || !senderEmail.includes('@')) {
       return res.status(200).json({ sent: false, reason: 'BREVO_NOT_CONFIGURED' });
     }
 

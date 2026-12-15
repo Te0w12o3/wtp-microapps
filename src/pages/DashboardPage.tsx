@@ -42,7 +42,7 @@ const APP_TYPE_LABELS: Record<MicroAppType, string> = {
 };
 
 export function DashboardPage() {
-  const { user, profile, logout } = useAuth();
+  const { user, profile, logout, refreshUserProfile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [apps, setApps] = useState<MicroAppItem[]>([]);
@@ -80,6 +80,16 @@ export function DashboardPage() {
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+
+  useEffect(() => {
+    if (!justActivated || !user) return;
+    refreshUserProfile();
+    const timer = setTimeout(() => {
+      refreshUserProfile();
+      loadDashboardData();
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [justActivated, user, refreshUserProfile, loadDashboardData]);
 
   const handleNameChange = (value: string) => {
     setAppName(value);

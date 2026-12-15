@@ -19,8 +19,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
-  const mpToken = process.env.MP_ACCESS_TOKEN;
-  if (!mpToken) {
+  const mpToken = process.env.MP_ACCESS_TOKEN?.trim();
+  if (!mpToken || mpToken.startsWith('PEGAR_AQUI')) {
     return res.status(503).json({
       error: 'MP_NOT_CONFIGURED',
       message: 'Falta configurar MP_ACCESS_TOKEN en las variables de entorno del servidor.',
@@ -87,8 +87,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sandbox_init_point: string;
     };
 
+    const checkoutUrl = mpToken.startsWith('TEST-') ? data.sandbox_init_point : data.init_point;
+
     return res.status(200).json({
       preferenceId: data.id,
+      checkoutUrl,
       initPoint: data.init_point,
       sandboxInitPoint: data.sandbox_init_point,
     });
