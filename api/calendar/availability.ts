@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getValidCalendarAccessToken } from '../_lib/googleOAuth';
+import { getValidCalendarAccessToken } from '../_lib/googleOAuth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {

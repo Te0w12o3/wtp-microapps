@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getAppUrl, requireAuthUser } from '../_lib/firebaseAdmin';
+import { getAppUrl, requireAuthUser } from '../_lib/firebaseAdmin.js';
 
 const PLANS_PRICING = {
   pro: {

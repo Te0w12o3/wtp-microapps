@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { adminDb, requireAuthUser } from '../_lib/firebaseAdmin';
+import { adminDb, requireAuthUser } from '../_lib/firebaseAdmin.js';
 
 type EmailKind = 'created' | 'deposit_confirmed' | 'rescheduled';
 

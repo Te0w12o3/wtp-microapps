@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { FieldValue } from 'firebase-admin/firestore';
-import { adminDb } from '../_lib/firebaseAdmin';
+import { adminDb } from '../_lib/firebaseAdmin.js';
 
 interface MpPaymentPayload {
   id: number;
