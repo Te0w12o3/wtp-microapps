@@ -9,8 +9,10 @@ export interface StoredCalendarToken {
 }
 
 export function getGoogleOAuthConfig() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const rawId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
+  const rawSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || '';
+  const clientId = rawId && !rawId.startsWith('PEGAR_AQUI') ? rawId : '';
+  const clientSecret = rawSecret && !rawSecret.startsWith('PEGAR_AQUI') ? rawSecret : '';
   const stateSecret = process.env.OAUTH_STATE_SECRET || clientSecret || '';
   return { clientId, clientSecret, stateSecret };
 }

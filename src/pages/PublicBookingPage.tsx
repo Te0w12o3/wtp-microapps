@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Banknote, Calendar, Check, CheckCircle2, Clock, Copy, Loader2, MessageCircle } from 'lucide-react';
+import { Banknote, Check, CheckCircle2, Clock, Copy, Loader2, MessageCircle } from 'lucide-react';
 import { BusinessWallHeader } from '../components/BusinessWallHeader';
 import { BRAND_NAME } from '../config/brand';
 import { formatARS } from '../config/plans';
 import {
-  buildGoogleCalendarAddUrl,
   buildWhatsAppUrl,
   createPublicBooking,
   formatDateISO,
@@ -374,16 +373,6 @@ export function PublicBookingPage() {
                   </span>
                 </a>
               )}
-
-              <a
-                href={buildGoogleCalendarAddUrl(confirmedBooking, app.name)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`w-full py-3 px-4 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#0F172A] text-sm font-semibold flex items-center justify-center gap-2 ${radiusClass}`}
-              >
-                <Calendar className="w-4 h-4" style={{ color: primaryColor }} />
-                <span>Agregar a mi Google Calendar</span>
-              </a>
 
               <button
                 type="button"

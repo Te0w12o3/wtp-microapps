@@ -28,19 +28,6 @@ function safeHex(color: unknown, fallback = '#2563EB'): string {
   return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
 }
 
-function buildCalendarTemplateUrl(booking: Record<string, unknown>, businessName: string): string {
-  const date = String(booking.date || '').replace(/-/g, '');
-  const start = `${date}T${String(booking.startTime || '09:00').replace(':', '')}00`;
-  const end = `${date}T${String(booking.endTime || '10:00').replace(':', '')}00`;
-  const url = new URL('https://calendar.google.com/calendar/render');
-  url.searchParams.set('action', 'TEMPLATE');
-  url.searchParams.set('text', `${String(booking.serviceName || 'Turno')} — ${businessName}`);
-  url.searchParams.set('dates', `${start}/${end}`);
-  url.searchParams.set('ctz', 'America/Argentina/Buenos_Aires');
-  url.searchParams.set('details', `Reserva en ${businessName} vía WTP.`);
-  return url.toString();
-}
-
 async function sendBrevoEmail(params: {
   apiKey: string;
   senderEmail: string;
@@ -108,6 +95,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!apiKey || apiKey.startsWith('PEGAR_AQUI') || !senderEmail || !senderEmail.includes('@')) {
       return res.status(200).json({ sent: false, reason: 'BREVO_NOT_CONFIGURED' });
     }
+    if (apiKey.startsWith('xsmtpsib-')) {
+      console.error('[Brevo config error] Se cargó una clave SMTP (xsmtpsib-) en lugar de una API Key (xkeysib-).');
+      return res.status(200).json({ sent: false, reason: 'BREVO_WRONG_KEY_TYPE' });
+    }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const appId = typeof body.appId === 'string' ? body.appId.trim() : '';
@@ -154,7 +145,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const depositAmount = Number(booking.depositAmount || 0);
     const location = typeof app.location === 'string' ? app.location.trim() : '';
     const whatsappDigits = String(app.whatsapp || '').replace(/\D/g, '');
-    const calendarUrl = buildCalendarTemplateUrl(booking, businessName);
 
     const summaryRows = `
       <table style="width:100%;border-collapse:collapse;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin-bottom:16px;">
@@ -178,10 +168,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         businessName,
         '¡Seña aprobada! Tu turno está confirmado',
         `Hola <strong>${escapeHtml(clientName)}</strong>, recibimos tu comprobante de seña y tu turno quedó 100% confirmado.`,
-        `${summaryRows}
-        <p style="margin:18px 0 0;">
-          <a href="${escapeHtml(calendarUrl)}" style="display:inline-block;padding:11px 18px;background:${accent};color:#FFFFFF;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;">Agregar a Google Calendar</a>
-        </p>`,
+        summaryRows,
       );
 
       const ok = await sendBrevoEmail({
@@ -240,10 +227,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'Tu turno fue reprogramado',
         `Hola <strong>${escapeHtml(clientName)}</strong>, <strong>${escapeHtml(businessName)}</strong> actualizó la fecha u horario de tu turno.`,
         `${changeBanner}${summaryRows}
-        <div style="margin-top:16px;">
-          ${waReply}
-          <a href="${escapeHtml(calendarUrl)}" style="display:inline-block;padding:11px 18px;background:#FFFFFF;border:1px solid #CBD5E1;color:#0F172A;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;">Actualizar en Google Calendar</a>
-        </div>`,
+        ${waReply ? `<div style="margin-top:16px;">${waReply}</div>` : ''}`,
       );
 
       const ok = await sendBrevoEmail({
@@ -300,10 +284,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? `Hola <strong>${escapeHtml(clientName)}</strong>, reservamos tu horario. Transferí la seña y enviá el comprobante para confirmarlo.`
           : `Hola <strong>${escapeHtml(clientName)}</strong>, tu turno en <strong>${escapeHtml(businessName)}</strong> quedó confirmado.`,
         `${summaryRows}${depositBlock}
-        <div style="margin-top:16px;">
-          ${waButton}
-          <a href="${escapeHtml(calendarUrl)}" style="display:inline-block;padding:11px 18px;background:#FFFFFF;border:1px solid #CBD5E1;color:#0F172A;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;">Agregar a Google Calendar</a>
-        </div>`,
+        ${waButton ? `<div style="margin-top:16px;">${waButton}</div>` : ''}`,
       );
 
       clientSent = await sendBrevoEmail({

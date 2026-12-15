@@ -394,19 +394,27 @@ export async function createPublicBooking(input: {
 
   const bookingRef = await addDoc(collection(db, 'bookings'), bookingPayload);
 
-  if (input.app.calendarConnected) {
-    fetch('/api/calendar/create-event', {
+  const sideEffects: Promise<unknown>[] = [
+    fetch('/api/bookings/send-confirmation', {
       method: 'POST',
+      keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appId: input.app.appId, bookingId: bookingRef.id }),
-    }).catch(() => {});
+      body: JSON.stringify({ appId: input.app.appId, bookingId: bookingRef.id, kind: 'created' }),
+    }).catch(() => {}),
+  ];
+
+  if (input.app.calendarConnected) {
+    sideEffects.push(
+      fetch('/api/calendar/create-event', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appId: input.app.appId, bookingId: bookingRef.id }),
+      }).catch(() => {}),
+    );
   }
 
-  fetch('/api/bookings/send-confirmation', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ appId: input.app.appId, bookingId: bookingRef.id, kind: 'created' }),
-  }).catch(() => {});
+  await Promise.allSettled(sideEffects);
 
   const { createdAt: _ignored, ...restPayload } = bookingPayload;
   void _ignored;
