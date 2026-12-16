@@ -72,29 +72,26 @@ Documento de continuidad para retomar el desarrollo en otra computadora y otra s
 
 ## 5. Tareas Pendientes (Backlog Priorizado)
 
-### Fase 1 — Micro-App de Turnos + Google Calendar (Próximo paso)
-- [ ] **Diseño en Stitch:** Generar en el proyecto `198948660140229580` (usando `assets/8f98188ff71b40e4a5865f2199e91f6b`) las 3 vistas nuevas:
-  1. Panel de configuración de la micro-app (`/app/:appId`): servicios, horarios semanales, bloqueos, WhatsApp y conexión Google Calendar.
-  2. Agenda de turnos del profesional (`/app/:appId/turnos`): listado, filtros, cancelación y botón directo a WhatsApp.
-  3. Página pública de reservas mobile-first (`/r/:slug`): flujo sin login para clientes (servicio → fecha → horario → datos → confirmación).
-- [ ] **Servicios y horarios en Firestore:** CRUD de servicios (nombre, duración, precio, tiempo de colchón/descanso), grilla horaria por día y bloqueo de fechas puntuales.
-- [ ] **Motor de reserva pública (`/r/:slug`):** Cálculo de slots disponibles evitando superposiciones, creación de reserva y botón de confirmación gratuita por `wa.me/`.
-- [ ] **Reglas de seguridad (`firestore-rules-author`):** Permitir lectura pública controlada por `slug` de configuración/servicios/disponibilidad y creación validada de turnos sin exponer datos privados de otros clientes.
-- [ ] **Google Cloud Console & Google Calendar API:**
-  - En `https://console.cloud.google.com/` (proyecto `wtp-microapps`), habilitar **Google Calendar API**.
-  - Configurar pantalla de consentimiento OAuth (tipo **Externo**, alcance `https://www.googleapis.com/auth/calendar.events`, agregar emails de prueba) y credenciales OAuth Web (`http://localhost:5173` y `https://wtp-microapps.web.app`).
-  - Integrar lectura de bloques ocupados (`freeBusy`) y creación automática de eventos en el Google Calendar de la profesional.
-- [ ] **Navegación y Deploy:** Conectar tarjeta de `DashboardPage.tsx` hacia `/app/:appId` y desplegar en Firebase Hosting (`https://wtp-microapps.web.app`) para prueba real con la cuñada.
+### Completado en Producción (`https://wtp-microapps.vercel.app`)
+- [x] Micro-App de Turnos completa: muro estilo Facebook editable (logo, portada, colores, vista desktop/móvil), servicios, múltiples franjas horarias por día, días bloqueados, tiempo entre turnos configurable y encadenado sin superposiciones entre servicios de distinta duración.
+- [x] Seña opcional por transferencia (porcentaje o monto fijo, Alias/CBU/Titular, estado `Pendiente de seña` y aprobación en Agenda).
+- [x] Reprogramación libre de turnos desde Agenda con aviso automático por email y actualización en Google Calendar.
+- [x] Backend en Vercel (`/api/*`) con Mercado Pago Checkout Pro + Webhook, Google Calendar OAuth 24/7 multi-tenant por negocio y emails automáticos vía Brevo.
+- [x] Reglas de Firestore endurecidas para pagos reales (solo Admin SDK activa planes o registra pagos).
+- [x] Web pública (`LandingPage.tsx`, `AuthPage.tsx`, `CheckoutPage.tsx`, `plans.ts`) rediseñada en lenguaje 100% comercial para negocios de turnos (cero jerga técnica) y destacando pagos con tarjeta de débito, crédito y Mercado Pago.
 
-### Fase 2 — Monetización y Producción
-- [ ] Definir y actualizar precios reales en `src/config/plans.ts`.
-- [ ] Reemplazar Checkout Sandbox en `src/services/payments.ts` por integración real con **Mercado Pago** (Cloud Functions + webhooks oficiales) y restringir actualización de `plan`/`subscriptionStatus` en `firestore.rules` solo a Admin SDK.
-- [ ] Vincular dominio propio (`wtp.app`) en Firebase Hosting y Authorized Domains.
-- [ ] Incorporar cobro de señas en reservas y ficha simple de clientes (historial + notas).
+### Próximos pasos (antes de escalar al público masivo)
+- [ ] **Verificación oficial OAuth de Google Calendar (cuando haya dominio propio):**
+  - Comprar y conectar dominio propio (ej. `wtp.app`) en Vercel, Firebase Authorized Domains y Google Search Console.
+  - Crear páginas públicas `/privacidad` (Política de Privacidad) y `/terminos` (Términos y Condiciones) diseñadas con Stitch.
+  - Declarar los alcances (`calendar.events`, `calendar.readonly`) en Google Auth Platform → Acceso a datos y enviar video corto (~1 min) a revisión gratuita de Google para eliminar el cartel *"Google no verificó esta app"* y el límite de 100 negocios.
+- [ ] **Notificaciones automáticas por WhatsApp (futuro):** conectar WhatsApp Business API en Brevo (la API Key ya quedó con permiso *WhatsApp transaccional: Todos*) para enviar confirmaciones y recordatorios por WhatsApp además de o en reemplazo del email.
+- [ ] **Precios definitivos y suscripciones automáticas:** definir precios finales en `src/config/plans.ts` y `api/mp/create-preference.ts`; evaluar cobro recurrente mensual (Mercado Pago Preapproval) o vencimiento de membresías (`planExpiresAt`).
+- [ ] **Conectar repo GitHub directamente en Vercel Settings → Git** (`Te0w12o3/wtp-microapps`) para que cada `git push` despliegue solo sin lanzar redeploy manual.
 
 ### Fase 3 — Crecimiento y Nuevas Micro-Apps
 - [ ] Desarrollar las siguientes micro-apps del catálogo (*Presupuestos Express*, *Gestión de Señas y Clientes*).
-- [ ] Agregar badge viral *"Turnos con WTP"* en el plan Inicial gratuito, sistema de referidos y pauta (Reels / Meta Ads) para el rubro estética/bienestar.
+- [ ] Sistema de referidos y pauta (Reels / Meta Ads) para rubros de estética, masajes, peluquería y consultorios.
 
 ---
 

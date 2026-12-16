@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Cloud, Eye, EyeOff, Loader2, Lock, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Eye, EyeOff, Loader2, Mail, Palette, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { BRAND_NAME } from '../config/brand';
 import { PLANS, formatARS, isPaidPlan, normalizeCycle, normalizePlan } from '../config/plans';
@@ -115,17 +115,17 @@ export function AuthPage() {
           <div className="lg:col-span-6 space-y-7">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse" />
-              <span>Configuración express en 2 minutos</span>
+              <span>Tu agenda lista en 5 minutos</span>
             </div>
 
             <div className="space-y-3">
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
-                {mode === 'register' ? 'Creá tu cuenta segura en ' : 'Ingresá a tu espacio en '}
+                {mode === 'register' ? 'Empezá a recibir turnos online con ' : 'Ingresá a tu agenda en '}
                 <span className="text-[#2563EB]">{BRAND_NAME}</span>
               </h1>
               <p className="text-base text-slate-600 leading-relaxed max-w-lg">
-                Activá tu membresía, administrá tus herramientas digitales y lanzá tu micro-app de turnos sincronizada
-                con Google Calendar.
+                Armá tu página de reservas con tu logo y horarios, conectala con tu Google Calendar y dejá que tus
+                clientes saquen turno solos las 24 horas.
               </p>
             </div>
 
@@ -164,38 +164,38 @@ export function AuthPage() {
               </div>
             </div>
 
-            {/* Security Guarantees */}
+            {/* Key Benefits */}
             <div className="space-y-3.5">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4" />
+                  <CalendarCheck2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0F172A]">Cifrado SSL 256-bit de extremo a extremo</h3>
+                  <h3 className="text-sm font-semibold text-[#0F172A]">Turnos directos a tu Google Calendar</h3>
                   <p className="text-xs text-slate-500">
-                    Tu cuenta y los datos de tus clientes viajan protegidos con estándares bancarios.
+                    Cada reserva se agenda sola en tu calendario y bloquea el horario automáticamente.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 flex items-center justify-center shrink-0">
-                  <Cloud className="w-4 h-4" />
+                  <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0F172A]">Tus datos protegidos en Google Cloud</h3>
+                  <h3 className="text-sm font-semibold text-[#0F172A]">Confirmación automática por mail</h3>
                   <p className="text-xs text-slate-500">
-                    Autenticación oficial de Firebase Auth con disponibilidad del 99.9%.
+                    Tus clientes reciben el resumen de su turno y cualquier cambio de horario al instante.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 flex items-center justify-center shrink-0">
-                  <Zap className="w-4 h-4" />
+                  <Palette className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0F172A]">Acceso inmediato a tu panel</h3>
+                  <h3 className="text-sm font-semibold text-[#0F172A]">Con el estilo de tu negocio</h3>
                   <p className="text-xs text-slate-500">
-                    Creá el enlace de tu primera micro-app ni bien termines el registro.
+                    Subí tu logo, foto de portada, colores, servicios y activá seña cuando quieras.
                   </p>
                 </div>
               </div>
@@ -366,9 +366,9 @@ export function AuthPage() {
               <div className="mt-6 pt-5 border-t border-[#E2E8F0] text-center space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                   <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-                  <span>Protegido por Firebase Auth • Sin cargos ocultos</span>
+                  <span>Sin contratos ni cargos ocultos</span>
                 </div>
-                <p className="text-[11px] text-slate-400">Conexión cifrada TLS 1.3 con respaldo Google Cloud.</p>
+                <p className="text-[11px] text-slate-400">Cancelás o cambiás de plan cuando quieras desde tu panel.</p>
               </div>
             </div>
           </div>
@@ -379,9 +379,9 @@ export function AuthPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-            Sistemas 100% operativos • © {new Date().getFullYear()} {BRAND_NAME}
+            © {new Date().getFullYear()} {BRAND_NAME} • Agenda de turnos online
           </span>
-          <span>Infraestructura Google Cloud</span>
+          <span>Pagos con débito, crédito y Mercado Pago</span>
         </div>
       </footer>
     </div>

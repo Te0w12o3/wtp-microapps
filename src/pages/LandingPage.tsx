@@ -1,25 +1,23 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   ArrowRight,
+  Banknote,
   CalendarCheck2,
   Check,
   CheckCircle2,
   ChevronDown,
   Clock,
-  Cloud,
   CreditCard,
-  Database,
-  FileText,
-  Lock,
+  Mail,
   Menu,
+  MessageCircle,
   Minus,
+  Palette,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  Wallet,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
@@ -29,61 +27,91 @@ import { useAuth } from '../contexts/AuthContext';
 
 const HERO_SLOTS = ['09:00', '10:30', '14:00', '16:30'];
 
-const SECURITY_PILLARS = [
+const BUSINESS_TYPES = [
+  'Masajes y bienestar',
+  'Estética y uñas',
+  'Peluquería y barbería',
+  'Consultorios y salud',
+  'Psicología y nutrición',
+  'Entrenamiento y clases',
+];
+
+const KEY_FEATURES = [
   {
-    icon: Cloud,
+    icon: Palette,
     tint: 'bg-blue-50 text-[#2563EB] border-blue-100',
-    title: 'Infraestructura Google Cloud',
+    title: 'Tu página con tu logo y colores',
     description:
-      'Servidores dedicados de alta velocidad en la nube de Google, con respaldos automáticos diarios y redundancia global.',
-    tag: 'Certificación Tier-3',
+      'Subí tu foto de portada, tu logo y elegí los colores de tu marca para que tus clientes reserven en un espacio con tu identidad.',
+    tag: 'Muro personalizable',
   },
   {
-    icon: CreditCard,
+    icon: CalendarCheck2,
     tint: 'bg-emerald-50 text-[#059669] border-emerald-100',
-    title: 'Pagos protegidos',
+    title: 'Directo a tu Google Calendar',
     description:
-      'Integraciones preparadas para pasarelas certificadas PCI-DSS. Cobrá señas y membresías sin exponer datos sensibles.',
-    tag: 'Cifrado Tokenizado',
+      'Conectás tu Gmail una sola vez y cada turno nuevo se agenda automáticamente en tu calendario, bloqueando ese horario al instante.',
+    tag: 'Cero turnos duplicados',
   },
   {
-    icon: Database,
+    icon: Clock,
     tint: 'bg-blue-50 text-[#2563EB] border-blue-100',
-    title: 'Tus datos son tuyos',
+    title: 'Horarios y descansos a tu medida',
     description:
-      'Exportá tu cartera de clientes, reservas y notas en cualquier momento. Privacidad estricta sin venta de información.',
-    tag: 'Control Total',
+      'Configurá horario cortado (mañana y tarde), descanso entre turnos, días bloqueados y servicios con distintas duraciones sin que se pisen.',
+    tag: 'Agenda inteligente',
   },
   {
-    icon: Activity,
+    icon: Mail,
     tint: 'bg-emerald-50 text-[#059669] border-emerald-100',
-    title: 'Disponibilidad 99.9%',
+    title: 'Confirmaciones automáticas por mail',
     description:
-      'Monitoreo continuo 24/7 y arquitectura serverless con tolerancia a fallos para que tus clientes reserven siempre.',
-    tag: 'SLA Garantizado',
+      'Cuando alguien saca un turno le llega su confirmación al correo y a vos te llega el aviso. Sin tener que confirmar uno por uno.',
+    tag: 'Avisos al instante',
+  },
+  {
+    icon: Banknote,
+    tint: 'bg-amber-50 text-amber-600 border-amber-200',
+    title: 'Seña opcional por transferencia',
+    description:
+      'Elegí si querés pedir seña (porcentaje o monto fijo) con tu Alias o CBU para evitar cancelaciones a último momento.',
+    tag: 'Activás cuando querés',
+  },
+  {
+    icon: RefreshCw,
+    tint: 'bg-blue-50 text-[#2563EB] border-blue-100',
+    title: 'Reprogramá en un clic',
+    description:
+      '¿Necesitás mover un turno? Cambiá el día u horario libremente desde tu panel y le avisamos automáticamente al cliente por mail.',
+    tag: 'Control total',
   },
 ];
 
 const FAQ_ITEMS = [
   {
-    question: `¿Necesito conocimientos técnicos para usar ${BRAND_NAME}?`,
+    question: `¿Necesito saber de computación para usar ${BRAND_NAME}?`,
     answer:
-      'Ninguno. Diseñamos cada micro-app para que esté lista para usar en menos de 5 minutos, guiándote paso a paso sin escribir una sola línea de código desde tu computadora o celular.',
+      'Para nada. En menos de 5 minutos creás tu página de turnos desde el celular o la computadora, cargás tus servicios, horarios, logo y colores, y ya podés compartir tu enlace.',
   },
   {
-    question: '¿Cómo funciona la sincronización con Google Calendar?',
+    question: '¿Cómo se guardan los turnos en mi Google Calendar?',
     answer:
-      'Conectás tu cuenta de Google con un clic mediante autorización oficial segura. Cuando un cliente reserva un turno, se agenda al instante en tu calendario y bloquea ese horario para evitar superposiciones.',
+      'Conectás tu cuenta de Gmail una sola vez desde tu panel. Cada vez que un cliente reserva, el turno se agenda automáticamente en tu calendario y ese horario deja de mostrarse disponible.',
   },
   {
-    question: '¿Puedo cancelar mi suscripción en cualquier momento?',
+    question: '¿Puedo pedir seña para confirmar los turnos?',
     answer:
-      'Sí. No existen contratos forzados ni cláusulas de permanencia. Podés cambiar de plan o cancelar desde tu panel de usuario en cualquier momento con un solo clic.',
+      'Sí, es totalmente opcional. Desde tu panel podés activarla o desactivarla, definir un porcentaje o un monto fijo y mostrar tu Alias o CBU para que el cliente transfiera y envíe el comprobante por WhatsApp.',
   },
   {
-    question: '¿Mis clientes tienen que descargar alguna aplicación para reservar?',
+    question: '¿Mis clientes tienen que descargar alguna aplicación?',
     answer:
-      'No. Tus clientes ingresan a tu enlace directo desde cualquier navegador (Instagram, WhatsApp, Chrome o Safari) sin instalar nada ni crearse cuentas engorrosas.',
+      'No. Entran a tu enlace desde tu perfil de Instagram o WhatsApp, eligen el servicio y el horario en segundos y reciben la confirmación directa en su mail.',
+  },
+  {
+    question: '¿Con qué medios puedo pagar mi plan y puedo cancelar cuando quiera?',
+    answer:
+      'Podés pagar con tarjeta de débito, tarjeta de crédito o tu cuenta de Mercado Pago (no hace falta tener cuenta de Mercado Pago para pagar con tarjeta). No hay contratos ni permanencia: cancelás cuando quieras.',
   },
 ];
 
@@ -115,11 +143,11 @@ export function LandingPage() {
           <div className="flex items-center gap-8">
             <BrandLogo />
             <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-              <a href="#micro-apps" className="hover:text-[#0F172A] transition-colors">
-                Micro-Apps
+              <a href="#beneficios" className="hover:text-[#0F172A] transition-colors">
+                Qué incluye
               </a>
-              <a href="#seguridad" className="hover:text-[#0F172A] transition-colors">
-                Seguridad
+              <a href="#como-funciona" className="hover:text-[#0F172A] transition-colors">
+                Cómo funciona
               </a>
               <a href="#precios" className="hover:text-[#0F172A] transition-colors">
                 Precios
@@ -151,7 +179,7 @@ export function LandingPage() {
                   to="/auth?mode=register"
                   className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-sm transition-colors"
                 >
-                  Crear cuenta
+                  Crear mi agenda
                 </Link>
               </>
             )}
@@ -170,11 +198,11 @@ export function LandingPage() {
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-4 space-y-3">
             <div className="flex flex-col gap-2 text-sm font-medium text-slate-700">
-              <a href="#micro-apps" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
-                Micro-Apps
+              <a href="#beneficios" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+                Qué incluye
               </a>
-              <a href="#seguridad" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
-                Seguridad
+              <a href="#como-funciona" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+                Cómo funciona
               </a>
               <a href="#precios" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
                 Precios
@@ -203,7 +231,7 @@ export function LandingPage() {
                     to="/auth?mode=register"
                     className="w-full text-center px-4 py-2.5 rounded-lg bg-[#2563EB] text-white text-sm font-semibold"
                   >
-                    Crear cuenta gratis
+                    Crear mi agenda gratis
                   </Link>
                 </>
               )}
@@ -219,76 +247,77 @@ export function LandingPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7 flex flex-col items-start gap-5">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-xs font-semibold text-[#065F46]">
-                  <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-                  <span>Infraestructura Google Cloud</span>
+                  <CalendarCheck2 className="w-4 h-4 text-[#10B981]" />
+                  <span>Agenda online 24/7</span>
                   <span className="w-1 h-1 rounded-full bg-emerald-400" />
-                  <span>Cifrado SSL 256-bit</span>
+                  <span>Conectada a Google Calendar</span>
                 </div>
 
                 <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
-                  Tu negocio con <span className="text-[#2563EB]">micro-apps</span> profesionales, listas en minutos.
+                  Dejá de coordinar turnos por mensaje. Tu{' '}
+                  <span className="text-[#2563EB]">agenda online</span>, lista en minutos.
                 </h1>
 
                 <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
-                  Creá tu cuenta, elegí tu plan y activá herramientas listas para usar, como tu propia agenda de turnos
-                  con sincronización en tiempo real a Google Calendar y gestión simple de clientes.
+                  Compartí tu enlace en Instagram o WhatsApp y dejá que tus clientes elijan servicio, día y horario
+                  solos. Cada reserva entra directo a tu Google Calendar y manda confirmación automática por mail.
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto pt-1">
                   <button
                     type="button"
-                    onClick={() => handlePlanSelect('pro')}
+                    onClick={() => handlePlanSelect('free')}
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition-all cursor-pointer"
                   >
-                    <span>Comenzar ahora</span>
+                    <span>Crear mi agenda gratis</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <a
                     href="#precios"
                     className="inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#0F172A] font-semibold text-sm transition-colors"
                   >
-                    Ver precios
+                    Ver planes y precios
                   </a>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500">
                   <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Sin tarjeta requerida para empezar • Cancelás cuando quieras • Setup en 2 minutos</span>
+                  <span>Empezás gratis sin tarjeta • Listo en 5 minutos • Pagás con débito, crédito o Mercado Pago</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 mt-2 border-t border-[#E2E8F0] w-full">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
-                      <Lock className="w-3.5 h-3.5 text-[#2563EB]" />
-                      <span>SSL 256-bit</span>
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                      <CalendarCheck2 className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <span>Google Calendar</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">Conexión cifrada</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Se agenda solo</p>
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
-                      <Cloud className="w-3.5 h-3.5 text-[#2563EB]" />
-                      <span>Google Cloud</span>
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                      <Mail className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <span>Mails automáticos</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">Red global 99.9%</p>
+                    <p className="text-xs text-slate-500 mt-0.5">A vos y al cliente</p>
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                      <Banknote className="w-3.5 h-3.5 text-[#10B981]" />
+                      <span>Seña opcional</span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">Con tu Alias o CBU</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
                       <Check className="w-3.5 h-3.5 text-[#10B981]" />
                       <span>Sin contratos</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">Baja en 1 clic</p>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
-                      <RefreshCw className="w-3.5 h-3.5 text-[#10B981]" />
-                      <span>Sincro doble</span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">0 turnos duplicados</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Cancelás cuando quieras</p>
                   </div>
                 </div>
               </div>
 
-              {/* Hero UI Mockup */}
+              {/* Hero Interactive Preview */}
               <div className="lg:col-span-5 relative">
                 <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl shadow-slate-200/60 p-5 relative">
                   <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 gap-2">
@@ -297,12 +326,12 @@ export function LandingPage() {
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-300 shrink-0" />
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
                       <span className="text-xs font-mono text-slate-500 ml-2 truncate">
-                        {BRAND_DOMAIN}/masajes-sofia
+                        {BRAND_DOMAIN}/r/masajes-sofia
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[11px] font-semibold shrink-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
-                      Google Calendar En Vivo
+                      Turnos en vivo
                     </span>
                   </div>
 
@@ -316,7 +345,7 @@ export function LandingPage() {
                         <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" />
                       </div>
                       <p className="text-xs text-slate-500 truncate">
-                        Masajes descontracturantes • Turnos de 60 min
+                        Masajes descontracturantes • 60 min
                       </p>
                     </div>
                   </div>
@@ -353,18 +382,18 @@ export function LandingPage() {
 
                   <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="uppercase tracking-wider font-semibold text-slate-500">Resumen del turno</span>
+                      <span className="uppercase tracking-wider font-semibold text-slate-500">Al confirmar</span>
                       <span className="inline-flex items-center gap-1 text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded-full font-semibold">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                        Sincronizado ({selectedSlot} hs)
+                        Reservado ({selectedSlot} hs)
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-600">
+                    <div className="flex items-center justify-between text-xs text-slate-600 gap-2">
                       <span className="flex items-center gap-1.5">
-                        <CalendarCheck2 className="w-4 h-4 text-[#2563EB]" />
-                        Agendado automático en Calendar
+                        <CalendarCheck2 className="w-4 h-4 text-[#2563EB] shrink-0" />
+                        Cae solo en tu Google Calendar
                       </span>
-                      <span className="font-semibold text-[#2563EB]">Confirmación WhatsApp</span>
+                      <span className="font-semibold text-[#2563EB] shrink-0">Aviso por mail</span>
                     </div>
                   </div>
                 </div>
@@ -374,30 +403,49 @@ export function LandingPage() {
                     <TrendingUp className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Este mes</p>
-                    <p className="text-sm font-bold text-[#0F172A] leading-none">+142 Turnos sin mensajes</p>
+                    <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Sin ida y vuelta</p>
+                    <p className="text-sm font-bold text-[#0F172A] leading-none">Turnos 24 hs solos</p>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Business types strip */}
+            <div className="mt-14 pt-8 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                Ideal para tu negocio:
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {BUSINESS_TYPES.map((rubro) => (
+                  <span
+                    key={rubro}
+                    className="px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-slate-700"
+                  >
+                    {rubro}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. SECURITY SECTION */}
-        <section id="seguridad" className="py-16 lg:py-24 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+        {/* 2. FEATURES FOR APPOINTMENT BUSINESSES */}
+        <section id="beneficios" className="py-16 lg:py-24 bg-[#F8FAFC] border-b border-[#E2E8F0]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-12">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Máxima tranquilidad</span>
+              <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+                Pensado para tu día a día
+              </span>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0F172A] mt-2">
-                Protección corporativa pensada para tu tranquilidad
+                Todo lo que necesitás para ordenar tus turnos sin complicarte
               </h2>
               <p className="text-base text-slate-600 mt-3">
-                Tu negocio y tus clientes protegidos por estándares internacionales de seguridad desde el primer día.
+                Armá tu página de reservas desde el celular en minutos, sin instalar programas ni depender de nadie.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {SECURITY_PILLARS.map((item) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {KEY_FEATURES.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
@@ -422,178 +470,44 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 3. MICRO-APPS CATALOG */}
-        <section id="micro-apps" className="py-16 lg:py-24 bg-white border-b border-[#E2E8F0]">
+        {/* 3. HOW IT WORKS */}
+        <section id="como-funciona" className="py-16 lg:py-20 bg-white border-b border-[#E2E8F0]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
               <div className="max-w-2xl">
-                <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Ecosistema modular</span>
+                <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Simple y rápido</span>
                 <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0F172A] mt-2">
-                  Herramientas especializadas, sin complejidad técnica
+                  Tu agenda online funcionando en 3 pasos
                 </h2>
-                <p className="text-base text-slate-600 mt-2">
-                  Activá solo lo que tu negocio necesita hoy. Nuevas micro-apps se suman periódicamente a tu cuenta.
-                </p>
               </div>
               <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] self-start">
                 <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                <span>1 Micro-App Lista • 2 en Desarrollo</span>
+                <span>Sin conocimientos previos</span>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Flagship */}
-              <div className="bg-white rounded-2xl border-2 border-[#2563EB]/25 shadow-md p-6 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm">
-                      <CalendarCheck2 className="w-6 h-6" />
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                      Disponible
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-[#0F172A]">Agenda de Turnos + Google Calendar</h3>
-                    <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                      Tu link público de reservas sincronizado con tu Google Calendar personal para evitar mensajes y
-                      turnos superpuestos.
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-xs text-slate-700">
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#10B981] shrink-0" />
-                      <span>Bloqueo automático de horarios ocupados</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#10B981] shrink-0" />
-                      <span>Confirmación directa por WhatsApp</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#10B981] shrink-0" />
-                      <span>Preparado para cobro de señas</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handlePlanSelect('pro')}
-                  className="w-full py-3 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>Crear mi agenda ahora</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Upcoming 1 */}
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-                      <FileText className="w-6 h-6" />
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-semibold">
-                      Próximamente
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-[#0F172A]">Presupuestos Express</h3>
-                    <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                      Generador de cotizaciones PDF profesionales desde el celular en 30 segundos con enlace de
-                      aprobación para tus clientes.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-xs text-slate-600">
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <span>PDF con tu logo y marca</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <span>Seguimiento de aceptado / pendiente</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="w-full py-3 px-4 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold text-center flex items-center justify-center gap-2">
-                  <Clock className="w-4 h-4" />
-                  <span>Incluida al lanzarse</span>
-                </div>
-              </div>
-
-              {/* Upcoming 2 */}
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-                      <Wallet className="w-6 h-6" />
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-semibold">
-                      Próximamente
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-[#0F172A]">Gestión de Señas y Clientes</h3>
-                    <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                      Anticipos automáticos para reducir ausentismo y ficha rápida con historial y notas de cada
-                      cliente.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-xs text-slate-600">
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <span>Historial de sesiones y preferencias</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Check className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <span>Control de señas acreditadas</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="w-full py-3 px-4 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold text-center flex items-center justify-center gap-2">
-                  <Clock className="w-4 h-4" />
-                  <span>Incluida al lanzarse</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. HOW IT WORKS */}
-        <section className="py-16 lg:py-20 bg-[#F8FAFC] border-b border-[#E2E8F0]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-12">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Simple y rápido</span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mt-2">
-                En marcha en tres pasos transparentes
-              </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
                 {
                   step: '1',
-                  tag: '30 SEGUNDOS',
-                  title: 'Creás tu cuenta',
-                  desc: 'Registrate con tu correo o Google en un clic. Tu espacio privado se genera al instante.',
+                  tag: '1 MINUTO',
+                  title: 'Creás tu cuenta y tu enlace',
+                  desc: 'Ingresás con Google o tu mail, elegís el link de tu negocio y subís tu logo, foto de portada y colores.',
                 },
                 {
                   step: '2',
-                  tag: 'FLEXIBLE',
-                  title: 'Elegís tu plan',
-                  desc: 'Arrancá gratis o activá una membresía profesional según el volumen de tu negocio.',
+                  tag: '2 MINUTOS',
+                  title: 'Cargás servicios y horarios',
+                  desc: 'Definís qué servicios ofrecés, cuánto duran, en qué franjas atendés, si pedís seña y conectás tu Google Calendar.',
                 },
                 {
                   step: '3',
-                  tag: 'LISTO PARA USAR',
-                  title: 'Configurás y compartís tu micro-app',
-                  desc: 'Definís tu enlace personalizado y lo compartís en Instagram, WhatsApp o tu web.',
+                  tag: 'LISTO',
+                  title: 'Compartís tu link y recibís turnos',
+                  desc: 'Ponés el enlace en tu Instagram o WhatsApp. Tus clientes reservan solos y vos te enfocás en atender.',
                 },
               ].map((s) => (
-                <div key={s.step} className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-3">
+                <div key={s.step} className="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-6 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="w-9 h-9 rounded-full bg-[#2563EB] text-white font-bold text-sm flex items-center justify-center">
                       {s.step}
@@ -608,28 +522,28 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 5. PRICING SECTION */}
-        <section id="precios" className="py-16 lg:py-24 bg-white border-b border-[#E2E8F0]">
+        {/* 4. PRICING SECTION */}
+        <section id="precios" className="py-16 lg:py-24 bg-[#F8FAFC] border-b border-[#E2E8F0]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-10">
               <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
-                Planes claros y flexibles
+                Planes claros y accesibles
               </span>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0F172A] mt-2">
-                Inversión accesible que se paga con tu primer cliente
+                Se paga solo con el primer turno del mes
               </h2>
               <p className="text-base text-slate-600 mt-2">
-                Elegí un plan para crear tu cuenta y lanzar tu micro-app. Podés cambiar o cancelar cuando quieras.
+                Empezá gratis hoy o elegí un plan sin límites. Podés cambiar o cancelar cuando quieras.
               </p>
 
               {/* Billing Cycle Toggle */}
-              <div className="inline-flex items-center bg-slate-100 border border-[#E2E8F0] p-1 rounded-full mt-7">
+              <div className="inline-flex items-center bg-white border border-[#E2E8F0] p-1 rounded-full mt-7 shadow-xs">
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
                   className={`px-5 py-2 rounded-full text-sm font-semibold transition-all cursor-pointer ${
                     billingCycle === 'monthly'
-                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      ? 'bg-[#0F172A] text-white shadow-xs'
                       : 'text-slate-600 hover:text-[#0F172A]'
                   }`}
                 >
@@ -640,7 +554,7 @@ export function LandingPage() {
                   onClick={() => setBillingCycle('annual')}
                   className={`px-5 py-2 rounded-full text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                     billingCycle === 'annual'
-                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      ? 'bg-[#0F172A] text-white shadow-xs'
                       : 'text-slate-600 hover:text-[#0F172A]'
                   }`}
                 >
@@ -698,8 +612,8 @@ export function LandingPage() {
                           {plan.id === 'free'
                             ? 'Gratis para empezar sin tarjeta'
                             : billingCycle === 'annual'
-                              ? `Facturado ${formatARS(plan.annualTotal)} ARS por año (-20%)`
-                              : 'Facturación mensual flexible'}
+                              ? `Un pago anual de ${formatARS(plan.annualTotal)} ARS (-20%)`
+                              : 'Pago mensual sin permanencia'}
                         </p>
                       </div>
 
@@ -744,25 +658,35 @@ export function LandingPage() {
               })}
             </div>
 
-            <p className="text-center text-xs text-slate-500 mt-8">
-              Precios de prueba editables en pesos argentinos (ARS). Sin permanencia • Cancelás cuando quieras •
-              Infraestructura Google Cloud.
-            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] font-semibold">
+                <CreditCard className="w-3.5 h-3.5 text-[#2563EB]" />
+                Tarjeta de débito y crédito
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+                Mercado Pago (sin necesidad de tener cuenta)
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] font-semibold">
+                <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                Cancelás cuando quieras
+              </span>
+            </div>
           </div>
         </section>
 
-        {/* 6. GUARANTEE & FAQ */}
-        <section id="preguntas" className="py-16 lg:py-24 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+        {/* 5. GUARANTEE & FAQ */}
+        <section id="preguntas" className="py-16 lg:py-24 bg-white border-b border-[#E2E8F0]">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-5">
+            <div className="bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-5">
               <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-8 h-8" />
               </div>
               <div className="text-center sm:text-left">
-                <h3 className="text-lg font-bold text-[#0F172A]">Garantía de Satisfacción de 30 Días</h3>
+                <h3 className="text-lg font-bold text-[#0F172A]">Garantía de 30 días</h3>
                 <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                  Si {BRAND_NAME} no simplifica la gestión de tus turnos durante tu primer mes, te devolvemos el 100%
-                  de tu membresía sin preguntas ni trámites engorrosos.
+                  Si {BRAND_NAME} no te ahorra tiempo con tus turnos durante el primer mes, te devolvemos el 100% de tu
+                  pago sin preguntas ni vueltas.
                 </p>
               </div>
             </div>
@@ -803,20 +727,19 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 7. FINAL CTA */}
-        <section className="py-16 bg-white">
+        {/* 6. FINAL CTA */}
+        <section className="py-16 bg-[#F8FAFC]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-2xl bg-gradient-to-r from-[#004AC6] to-[#2563EB] p-8 sm:p-12 text-white flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xl">
               <div className="max-w-2xl space-y-2 text-center lg:text-left">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">
-                  Comenzá en menos de 2 minutos
+                  Listo en 5 minutos
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  Empezá a automatizar tu negocio hoy mismo
+                  Empezá a recibir turnos online hoy mismo
                 </h2>
                 <p className="text-sm sm:text-base text-blue-100">
-                  Creá tu cuenta gratuita, elegí tu plan cuando estés listo y lanzá tu primera micro-app con respaldo
-                  profesional.
+                  Creá tu cuenta gratis, armá tu página con tu logo y horarios, y compartí tu link con tus clientes.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
@@ -825,15 +748,16 @@ export function LandingPage() {
                   onClick={() => handlePlanSelect('free')}
                   className="px-6 py-3.5 rounded-xl bg-white text-[#004AC6] font-bold text-sm hover:bg-blue-50 transition-colors shadow-md cursor-pointer"
                 >
-                  Crear cuenta gratis
+                  Crear mi agenda gratis
                 </button>
                 <a
                   href={SUPPORT_WHATSAPP}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-6 py-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm text-center transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-colors"
                 >
-                  Hablar con un asesor
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Consultar por WhatsApp</span>
                 </a>
               </div>
             </div>
@@ -842,27 +766,32 @@ export function LandingPage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-[#F8FAFC] border-t border-[#E2E8F0] py-10">
+      <footer className="bg-white border-t border-[#E2E8F0] py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <BrandLogo />
             <span className="text-xs text-slate-500">
-              © {new Date().getFullYear()} {BRAND_NAME}. Todos los derechos reservados.
+              © {new Date().getFullYear()} {BRAND_NAME}. Agenda de turnos online.
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-              SSL 256-bit Verified
+              <CalendarCheck2 className="w-4 h-4 text-[#2563EB]" />
+              Google Calendar automático
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Cloud className="w-4 h-4 text-[#2563EB]" />
-              Google Cloud Hosted
+              <CreditCard className="w-4 h-4 text-[#10B981]" />
+              Débito, crédito y Mercado Pago
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="w-4 h-4 text-[#10B981]" />
-              Pagos Verificados
-            </span>
+            <a
+              href={SUPPORT_WHATSAPP}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-[#2563EB] transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 text-[#10B981]" />
+              Soporte por WhatsApp
+            </a>
           </div>
         </div>
       </footer>

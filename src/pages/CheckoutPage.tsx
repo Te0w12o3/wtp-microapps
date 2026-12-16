@@ -5,8 +5,8 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  CreditCard,
   Loader2,
-  Lock,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
@@ -66,13 +66,12 @@ export function CheckoutPage() {
             <span className="text-slate-300">/</span>
             <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2563EB] font-bold">2. Activación de plan</span>
             <span className="text-slate-300">/</span>
-            <span className="text-slate-500">3. Tu Micro-App</span>
+            <span className="text-slate-500">3. Tu Agenda</span>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-semibold">
-            <Lock className="w-3.5 h-3.5 text-[#10B981]" />
-            <span className="hidden sm:inline">Pago cifrado SSL 256-bit</span>
-            <span className="sm:hidden">SSL 256-bit</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+            <span>Pago protegido</span>
           </div>
         </div>
       </header>
@@ -98,9 +97,9 @@ export function CheckoutPage() {
               <Wallet className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-sm font-bold text-[#0F172A]">Pago oficial protegido por Mercado Pago</span>
+              <span className="text-sm font-bold text-[#0F172A]">Pagá con tarjeta de débito, crédito o Mercado Pago</span>
               <p className="text-xs text-slate-600 mt-0.5">
-                Pagá con saldo en cuenta, tarjeta de débito, crédito o transferencia. Tu plan se activa automáticamente
+                No necesitás tener cuenta de Mercado Pago para abonar con tarjeta. Tu plan se activa automáticamente
                 apenas se acredita el pago.
               </p>
             </div>
@@ -194,27 +193,41 @@ export function CheckoutPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">Paso 2 de 2</span>
-                  <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">Método de pago</h2>
+                  <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">Medios de pago</h2>
                 </div>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] text-xs font-semibold">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
-                  PCI-DSS
+                  Acreditación inmediata
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl border-2 border-[#2563EB] bg-blue-50/30">
-                <div className="flex items-center justify-between mb-1.5">
+              <div className="p-4 rounded-xl border-2 border-[#2563EB] bg-blue-50/30 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-2 font-bold text-sm text-[#0F172A]">
-                    <Wallet className="w-4 h-4 text-[#009EE3]" />
-                    Mercado Pago
+                    <CreditCard className="w-4 h-4 text-[#2563EB]" />
+                    Tarjetas y Mercado Pago
                   </span>
                   <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold">
-                    Checkout Pro
+                    Activación al instante
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#0F172A]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0]">
+                    <CreditCard className="w-3.5 h-3.5 text-[#2563EB]" />
+                    Tarjeta de débito
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0]">
+                    <CreditCard className="w-3.5 h-3.5 text-[#059669]" />
+                    Tarjeta de crédito
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0]">
+                    <Wallet className="w-3.5 h-3.5 text-[#009EE3]" />
+                    Dinero en Mercado Pago
                   </span>
                 </div>
                 <p className="text-xs text-slate-600">
-                  Te redirigimos al entorno oficial de Mercado Pago para abonar con dinero en cuenta, tarjeta de débito,
-                  crédito o transferencia con acreditación inmediata.
+                  Al continuar te llevamos a la pantalla oficial de Mercado Pago donde podés pagar con cualquier tarjeta
+                  de débito o crédito (sin necesidad de tener cuenta) o con tu saldo de Mercado Pago.
                 </p>
               </div>
             </section>
@@ -298,14 +311,14 @@ export function CheckoutPage() {
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <>
-                    <span>Pagar con Mercado Pago</span>
+                    <span>Pagar con tarjeta o Mercado Pago</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
 
               <p className="text-[11px] text-center text-slate-400">
-                Sin permanencia • Cancelás en 1 clic desde tu panel • Protección SSL 256-bit
+                Sin permanencia • Cancelás cuando quieras • Pago protegido por Mercado Pago
               </p>
             </div>
           </div>
