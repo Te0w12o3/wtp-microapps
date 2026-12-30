@@ -19,10 +19,12 @@ import {
   DEFAULT_SERVICES,
   DEFAULT_WEEKLY_SCHEDULE,
   calculateDepositAmount,
+  normalizeDateOverrides,
   normalizeDaySchedule,
   normalizeDepositConfig,
   normalizeWeeklySchedule,
   type AppointmentService,
+  type DateScheduleOverrides,
   type DaySchedule,
   type DepositConfig,
   type WeeklySchedule,
@@ -41,6 +43,7 @@ export interface PublicMicroApp {
   services: AppointmentService[];
   weeklySchedule: WeeklySchedule;
   blockedDates: string[];
+  dateOverrides: DateScheduleOverrides;
   calendarConnected: boolean;
   depositConfig: DepositConfig;
   logoUrl: string;
@@ -102,6 +105,39 @@ export function getLocalDayOfWeek(isoDate: string): keyof WeeklySchedule {
   return String(dt.getDay()) as keyof WeeklySchedule;
 }
 
+/**
+ * Resuelve la disponibilidad efectiva para una fecha puntual:
+ * 1) Si hay excepción en dateOverrides[isoDate], manda esa configuración (puede cambiar franjas, abrir un día cerrado o cerrarlo).
+ * 2) Si figura en blockedDates, queda cerrado.
+ * 3) Si no, aplica la semana tipo habitual.
+ */
+export function resolveScheduleForDate(
+  isoDate: string,
+  weeklySchedule: WeeklySchedule,
+  blockedDates: string[] = [],
+  dateOverrides?: DateScheduleOverrides,
+): { schedule: DaySchedule; source: 'override' | 'blocked' | 'weekly' } {
+  const override = dateOverrides?.[isoDate];
+  if (override) {
+    return {
+      schedule: {
+        enabled: override.enabled,
+        ranges: override.ranges.map((r) => ({ ...r })),
+      },
+      source: 'override',
+    };
+  }
+  if (blockedDates.includes(isoDate)) {
+    return {
+      schedule: { enabled: false, ranges: [] },
+      source: 'blocked',
+    };
+  }
+  const dayKey = getLocalDayOfWeek(isoDate);
+  const base = normalizeDaySchedule(weeklySchedule[dayKey], DEFAULT_WEEKLY_SCHEDULE[dayKey]);
+  return { schedule: base, source: 'weekly' };
+}
+
 export async function getPublicMicroAppBySlug(slug: string): Promise<PublicMicroApp | null> {
   const snap = await getDoc(doc(db, 'slugs', slug));
   if (!snap.exists()) return null;
@@ -119,6 +155,7 @@ export async function getPublicMicroAppBySlug(slug: string): Promise<PublicMicro
     services: data.services ?? DEFAULT_SERVICES,
     weeklySchedule: normalizeWeeklySchedule(data.weeklySchedule),
     blockedDates: data.blockedDates ?? [],
+    dateOverrides: normalizeDateOverrides(data.dateOverrides),
     calendarConnected: data.calendarConnected ?? false,
     depositConfig: normalizeDepositConfig(data.depositConfig),
     logoUrl: data.logoUrl ?? '',
@@ -422,6 +459,140 @@ export async function createPublicBooking(input: {
   return {
     id: bookingRef.id,
     ...restPayload,
+  };
+}
+
+export async function createOwnerBooking(input: {
+  appId: string;
+  slug: string;
+  ownerId: string;
+  calendarConnected: boolean;
+  service: AppointmentService;
+  date: string;
+  startTime: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  notes?: string;
+  depositRequired?: boolean;
+  depositAmount?: number;
+}): Promise<{ booking: BookingRecord; emailSent: boolean; whatsappSent: boolean }> {
+  const cleanName = input.clientName.trim().slice(0, 80);
+  const cleanPhone = input.clientPhone.trim().slice(0, 30);
+  const cleanEmail = (input.clientEmail ?? '').trim().toLowerCase().slice(0, 254);
+  const cleanNotes = (input.notes ?? '').trim().slice(0, 300);
+
+  if (cleanName.length < 2) {
+    throw new Error('Ingresá el nombre y apellido del cliente.');
+  }
+  if (cleanPhone.replace(/\D/g, '').length < 6) {
+    throw new Error('Ingresá un número de WhatsApp válido.');
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('El formato del email no es válido.');
+  }
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input.date)) {
+    throw new Error('Elegí una fecha válida.');
+  }
+  if (!/^[0-9]{2}:[0-9]{2}$/.test(input.startTime)) {
+    throw new Error('Elegí un horario válido (HH:MM).');
+  }
+
+  const startMin = timeToMinutes(input.startTime);
+  const endTime = minutesToTime(startMin + input.service.durationMin);
+  const slotId = `${input.appId}_${input.date}_${input.startTime.replace(':', '')}`;
+  const slotRef = doc(db, 'occupiedSlots', slotId);
+
+  const existingSlot = await getDoc(slotRef);
+  if (existingSlot.exists()) {
+    await updateDoc(slotRef, {
+      date: input.date,
+      startTime: input.startTime,
+      endTime,
+      durationMin: input.service.durationMin,
+      status: 'booked',
+    });
+  } else {
+    await setDoc(slotRef, {
+      appId: input.appId,
+      ownerId: input.ownerId,
+      date: input.date,
+      startTime: input.startTime,
+      endTime,
+      durationMin: input.service.durationMin,
+      status: 'booked',
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  const depositRequired = Boolean(input.depositRequired && (input.depositAmount ?? 0) > 0);
+  const depositAmount = depositRequired ? Math.round(input.depositAmount ?? 0) : 0;
+  const status: 'confirmed' | 'pending_deposit' = depositRequired ? 'pending_deposit' : 'confirmed';
+
+  const bookingPayload = {
+    appId: input.appId,
+    slug: input.slug,
+    ownerId: input.ownerId,
+    serviceId: input.service.id,
+    serviceName: input.service.name.slice(0, 100),
+    durationMin: input.service.durationMin,
+    price: input.service.price,
+    date: input.date,
+    startTime: input.startTime,
+    endTime,
+    clientName: cleanName,
+    clientPhone: cleanPhone,
+    clientEmail: cleanEmail,
+    notes: cleanNotes,
+    status,
+    depositRequired,
+    depositAmount,
+    calendarEventId: null,
+    createdAt: serverTimestamp(),
+  };
+
+  const bookingRef = await addDoc(collection(db, 'bookings'), bookingPayload);
+
+  let emailSent = false;
+  let whatsappSent = false;
+
+  const sideEffects: Promise<unknown>[] = [
+    fetch('/api/bookings/send-confirmation', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appId: input.appId, bookingId: bookingRef.id, kind: 'created' }),
+    })
+      .then(async (r) => {
+        if (r.ok) {
+          const j = (await r.json()) as { clientSent?: boolean; whatsappSent?: boolean };
+          emailSent = Boolean(j.clientSent);
+          whatsappSent = Boolean(j.whatsappSent);
+        }
+      })
+      .catch(() => {}),
+  ];
+
+  if (input.calendarConnected) {
+    sideEffects.push(
+      fetch('/api/calendar/create-event', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appId: input.appId, bookingId: bookingRef.id }),
+      }).catch(() => {}),
+    );
+  }
+
+  await Promise.allSettled(sideEffects);
+
+  const { createdAt: _ignored, ...restPayload } = bookingPayload;
+  void _ignored;
+
+  return {
+    booking: { id: bookingRef.id, ...restPayload },
+    emailSent,
+    whatsappSent,
   };
 }
 

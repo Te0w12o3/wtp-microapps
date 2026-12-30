@@ -9,10 +9,10 @@ import {
   createPublicBooking,
   formatDateISO,
   generateAvailableSlots,
-  getLocalDayOfWeek,
   getOccupiedRanges,
   getPublicMicroAppBySlug,
   minutesToTime,
+  resolveScheduleForDate,
   timeToMinutes,
   type BookingRecord,
   type PublicMicroApp,
@@ -64,14 +64,17 @@ export function PublicBookingPage() {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
       const iso = formatDateISO(d);
-      const dayKey = getLocalDayOfWeek(iso);
-      const isBlocked = app.blockedDates.includes(iso);
-      const dayCfg = app.weeklySchedule[dayKey];
+      const resolved = resolveScheduleForDate(
+        iso,
+        app.weeklySchedule,
+        app.blockedDates,
+        app.dateOverrides,
+      );
       list.push({
         iso,
         dayShort: DAY_NAMES[d.getDay()],
         dayNum: d.getDate(),
-        enabled: Boolean(dayCfg?.enabled && !isBlocked),
+        enabled: resolved.schedule.enabled,
       });
     }
     return list;
@@ -103,9 +106,13 @@ export function PublicBookingPage() {
       return;
     }
 
-    const dayKey = getLocalDayOfWeek(selectedDate);
-    const dayCfg = app.weeklySchedule[dayKey];
-    if (!dayCfg?.enabled || app.blockedDates.includes(selectedDate)) {
+    const resolved = resolveScheduleForDate(
+      selectedDate,
+      app.weeklySchedule,
+      app.blockedDates,
+      app.dateOverrides,
+    );
+    if (!resolved.schedule.enabled) {
       setAvailableSlots([]);
       return;
     }
@@ -118,7 +125,7 @@ export function PublicBookingPage() {
       .then((occupied) => {
         if (canceled) return;
         const slots = generateAvailableSlots(
-          dayCfg,
+          resolved.schedule,
           selectedService.durationMin,
           app.bufferMinutes,
           occupied,
@@ -369,7 +376,7 @@ export function PublicBookingPage() {
                   <span>
                     {confirmedBooking.status === 'pending_deposit'
                       ? 'Enviar comprobante por WhatsApp'
-                      : 'Avisar por WhatsApp'}
+                      : 'Enviar confirmación por WhatsApp'}
                   </span>
                 </a>
               )}

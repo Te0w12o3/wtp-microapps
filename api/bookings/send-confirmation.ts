@@ -28,6 +28,77 @@ function safeHex(color: unknown, fallback = '#2563EB'): string {
   return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
 }
 
+function normalizeWhatsAppDigits(raw: unknown): string {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) return digits.slice(2);
+  // Números locales argentinos (10 dígitos sin código país, ej. 1155554444 -> 5491155554444)
+  if (digits.length === 10 && !digits.startsWith('54')) {
+    return `549${digits}`;
+  }
+  // 0 + área + número (11 dígitos empezando en 0 -> 549 + sin el 0)
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return `549${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+async function sendBrevoWhatsApp(params: {
+  apiKey: string;
+  toPhone: string;
+  clientName: string;
+  businessName: string;
+  serviceName: string;
+  date: string;
+  startTime: string;
+  statusLabel: string;
+}): Promise<boolean> {
+  const senderNumber = process.env.BREVO_WHATSAPP_SENDER?.trim() || '';
+  const templateRaw = process.env.BREVO_WHATSAPP_TEMPLATE_ID?.trim() || '';
+  const templateId = Number(templateRaw);
+  if (
+    !senderNumber ||
+    senderNumber.startsWith('PEGAR_AQUI') ||
+    !templateRaw ||
+    templateRaw.startsWith('PEGAR_AQUI') ||
+    !Number.isFinite(templateId) ||
+    templateId <= 0
+  ) {
+    return false;
+  }
+
+  const recipient = normalizeWhatsAppDigits(params.toPhone);
+  if (recipient.length < 10) return false;
+
+  const res = await fetch('https://api.brevo.com/v3/whatsapp/sendMessage', {
+    method: 'POST',
+    headers: {
+      'api-key': params.apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      senderNumber: normalizeWhatsAppDigits(senderNumber),
+      contactNumbers: [recipient],
+      templateId,
+      params: {
+        CLIENT_NAME: params.clientName,
+        BUSINESS_NAME: params.businessName,
+        SERVICE_NAME: params.serviceName,
+        DATE: params.date,
+        TIME: `${params.startTime} hs`,
+        STATUS: params.statusLabel,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    console.error('[Brevo WhatsApp error]', res.status, await res.text());
+    return false;
+  }
+  return true;
+}
+
 async function sendBrevoEmail(params: {
   apiKey: string;
   senderEmail: string;
@@ -159,32 +230,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (booking.status !== 'confirmed' || !depositRequired || booking.depositEmailSent) {
         return res.status(200).json({ sent: false, skipped: true });
       }
-      if (!clientEmail) {
-        return res.status(200).json({ sent: false, reason: 'NO_CLIENT_EMAIL' });
+
+      let ok = false;
+      if (clientEmail) {
+        const html = renderEmailShell(
+          '#10B981',
+          businessName,
+          '¡Seña aprobada! Tu turno está confirmado',
+          `Hola <strong>${escapeHtml(clientName)}</strong>, recibimos tu comprobante de seña y tu turno quedó 100% confirmado.`,
+          summaryRows,
+        );
+
+        ok = await sendBrevoEmail({
+          apiKey,
+          senderEmail,
+          senderName: `${businessName} (vía WTP)`,
+          toEmail: clientEmail,
+          toName: clientName,
+          subject: `¡Turno confirmado! ${businessName} — ${dateStr} ${startTime} hs`,
+          htmlContent: html,
+        });
       }
 
-      const html = renderEmailShell(
-        '#10B981',
-        businessName,
-        '¡Seña aprobada! Tu turno está confirmado',
-        `Hola <strong>${escapeHtml(clientName)}</strong>, recibimos tu comprobante de seña y tu turno quedó 100% confirmado.`,
-        summaryRows,
-      );
-
-      const ok = await sendBrevoEmail({
+      const whatsappSent = await sendBrevoWhatsApp({
         apiKey,
-        senderEmail,
-        senderName: `${businessName} (vía WTP)`,
-        toEmail: clientEmail,
-        toName: clientName,
-        subject: `¡Turno confirmado! ${businessName} — ${dateStr} ${startTime} hs`,
-        htmlContent: html,
+        toPhone: String(booking.clientPhone || ''),
+        clientName,
+        businessName,
+        serviceName,
+        date: dateStr,
+        startTime,
+        statusLabel: 'Seña aprobada — Turno confirmado',
       });
 
-      if (ok) {
+      if (ok || whatsappSent) {
         await bookingRef.update({ depositEmailSent: true });
       }
-      return res.status(200).json({ sent: ok });
+      return res.status(200).json({ sent: ok || whatsappSent, whatsappSent });
     }
 
     if (kind === 'rescheduled') {
@@ -197,51 +279,62 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (app.ownerId !== authUser.uid) {
         return res.status(403).json({ error: 'FORBIDDEN' });
       }
-      if (!clientEmail) {
-        return res.status(200).json({ sent: false, reason: 'NO_CLIENT_EMAIL' });
-      }
 
-      const previousDate = typeof body.previousDate === 'string' ? body.previousDate.trim() : '';
-      const previousStartTime = typeof body.previousStartTime === 'string' ? body.previousStartTime.trim() : '';
-      const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : '';
+      let ok = false;
+      if (clientEmail) {
+        const previousDate = typeof body.previousDate === 'string' ? body.previousDate.trim() : '';
+        const previousStartTime = typeof body.previousStartTime === 'string' ? body.previousStartTime.trim() : '';
+        const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : '';
 
-      const ownerSnap = await db.collection('users').doc(String(app.ownerId || '')).get();
-      const ownerEmail =
-        (typeof app.notificationEmail === 'string' && app.notificationEmail.trim()) ||
-        (ownerSnap.exists && typeof ownerSnap.data()?.email === 'string' ? ownerSnap.data()!.email.trim() : '');
+        const ownerSnap = await db.collection('users').doc(String(app.ownerId || '')).get();
+        const ownerEmail =
+          (typeof app.notificationEmail === 'string' && app.notificationEmail.trim()) ||
+          (ownerSnap.exists && typeof ownerSnap.data()?.email === 'string' ? ownerSnap.data()!.email.trim() : '');
 
-      const changeBanner = `
+        const changeBanner = `
         <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:13px;color:#1E3A8A;">
           ${previousDate && previousStartTime ? `<div style="color:#64748B;text-decoration:line-through;margin-bottom:4px;">Horario anterior: ${escapeHtml(previousDate)} · ${escapeHtml(previousStartTime)} hs</div>` : ''}
           <div style="font-weight:800;font-size:14px;color:#1D4ED8;">Nuevo horario: ${escapeHtml(dateStr)} · ${escapeHtml(startTime)} a ${escapeHtml(endTime)} hs</div>
           ${reason ? `<div style="margin-top:8px;color:#334155;"><strong>Mensaje del profesional:</strong> ${escapeHtml(reason)}</div>` : ''}
         </div>`;
 
-      const waReply = whatsappDigits
-        ? `<a href="https://wa.me/${whatsappDigits}?text=${encodeURIComponent(`Hola! Recibí el cambio de mi turno de ${serviceName} al ${dateStr} a las ${startTime} hs.`)}" style="display:inline-block;padding:11px 18px;background:#10B981;color:#FFFFFF;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;margin-right:8px;">Responder por WhatsApp</a>`
-        : '';
+        const waReply = whatsappDigits
+          ? `<a href="https://wa.me/${whatsappDigits}?text=${encodeURIComponent(`Hola! Recibí el cambio de mi turno de ${serviceName} al ${dateStr} a las ${startTime} hs.`)}" style="display:inline-block;padding:11px 18px;background:#10B981;color:#FFFFFF;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;margin-right:8px;">Responder por WhatsApp</a>`
+          : '';
 
-      const html = renderEmailShell(
-        accent,
-        businessName,
-        'Tu turno fue reprogramado',
-        `Hola <strong>${escapeHtml(clientName)}</strong>, <strong>${escapeHtml(businessName)}</strong> actualizó la fecha u horario de tu turno.`,
-        `${changeBanner}${summaryRows}
+        const html = renderEmailShell(
+          accent,
+          businessName,
+          'Tu turno fue reprogramado',
+          `Hola <strong>${escapeHtml(clientName)}</strong>, <strong>${escapeHtml(businessName)}</strong> actualizó la fecha u horario de tu turno.`,
+          `${changeBanner}${summaryRows}
         ${waReply ? `<div style="margin-top:16px;">${waReply}</div>` : ''}`,
-      );
+        );
 
-      const ok = await sendBrevoEmail({
+        ok = await sendBrevoEmail({
+          apiKey,
+          senderEmail,
+          senderName: `${businessName} (vía WTP)`,
+          toEmail: clientEmail,
+          toName: clientName,
+          replyToEmail: ownerEmail || undefined,
+          subject: `Cambio de horario en ${businessName} — Nuevo turno: ${dateStr} ${startTime} hs`,
+          htmlContent: html,
+        });
+      }
+
+      const whatsappSent = await sendBrevoWhatsApp({
         apiKey,
-        senderEmail,
-        senderName: `${businessName} (vía WTP)`,
-        toEmail: clientEmail,
-        toName: clientName,
-        replyToEmail: ownerEmail || undefined,
-        subject: `Cambio de horario en ${businessName} — Nuevo turno: ${dateStr} ${startTime} hs`,
-        htmlContent: html,
+        toPhone: String(booking.clientPhone || ''),
+        clientName,
+        businessName,
+        serviceName,
+        date: dateStr,
+        startTime,
+        statusLabel: 'Horario reprogramado',
       });
 
-      return res.status(200).json({ sent: ok });
+      return res.status(200).json({ sent: ok || whatsappSent, whatsappSent });
     }
 
     // kind === 'created'
@@ -333,11 +426,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    if (clientSent || ownerSent) {
+    const whatsappSent = await sendBrevoWhatsApp({
+      apiKey,
+      toPhone: String(booking.clientPhone || ''),
+      clientName,
+      businessName,
+      serviceName,
+      date: dateStr,
+      startTime,
+      statusLabel: isPending ? 'Pre-reservado (falta seña)' : 'Confirmado',
+    });
+
+    if (clientSent || ownerSent || whatsappSent) {
       await bookingRef.update({ confirmationEmailSent: true });
     }
 
-    return res.status(200).json({ sent: clientSent || ownerSent, clientSent, ownerSent });
+    return res
+      .status(200)
+      .json({ sent: clientSent || ownerSent || whatsappSent, clientSent, ownerSent, whatsappSent });
   } catch (err) {
     console.error('[send-confirmation error]', err);
     return res.status(200).json({ sent: false });

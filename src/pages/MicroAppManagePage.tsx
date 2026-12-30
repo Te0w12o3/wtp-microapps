@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
   CalendarCheck2,
   CalendarClock,
+  CalendarDays,
+  CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
+  List,
   Loader2,
   Mail,
   MessageCircle,
@@ -24,6 +27,8 @@ import { BrandLogo } from '../components/BrandLogo';
 import { BufferTimeControl } from '../components/BufferTimeControl';
 import { DepositConfigCard } from '../components/DepositConfigCard';
 import { DesignWallEditor } from '../components/DesignWallEditor';
+import { MonthCalendarGrid } from '../components/MonthCalendarGrid';
+import { OwnerNewBookingModal, type OwnerBookingPrefill } from '../components/OwnerNewBookingModal';
 import { RescheduleBookingModal } from '../components/RescheduleBookingModal';
 import { ScheduleEditor } from '../components/ScheduleEditor';
 import { formatARS } from '../config/plans';
@@ -34,10 +39,12 @@ import {
   DEFAULT_SERVICES,
   DEFAULT_WEEKLY_SCHEDULE,
   getMicroAppById,
+  normalizeDateOverrides,
   normalizeDepositConfig,
   normalizeWeeklySchedule,
   updateMicroAppConfig,
   type AppointmentService,
+  type DateScheduleOverrides,
   type DepositConfig,
   type MicroAppItem,
   type WeeklySchedule,
@@ -49,6 +56,7 @@ import {
   formatDateISO,
   getOwnerBookings,
   rescheduleBooking,
+  resolveScheduleForDate,
   type BookingRecord,
 } from '../services/appointments';
 import { auth } from '../lib/firebase';
@@ -85,14 +93,21 @@ export function MicroAppManagePage() {
   const [services, setServices] = useState<AppointmentService[]>(DEFAULT_SERVICES);
   const [weeklySchedule, setWeeklySchedule] = useState<WeeklySchedule>(DEFAULT_WEEKLY_SCHEDULE);
   const [blockedDates, setBlockedDates] = useState<string[]>([]);
+  const [dateOverrides, setDateOverrides] = useState<DateScheduleOverrides>({});
   const [newBlockedDate, setNewBlockedDate] = useState('');
 
-  // Agenda filters
+  // Agenda filters & monthly calendar
+  const [agendaView, setAgendaView] = useState<'list' | 'calendar'>('list');
+  const [agendaCalYear, setAgendaCalYear] = useState(() => new Date().getFullYear());
+  const [agendaCalMonth, setAgendaCalMonth] = useState(() => new Date().getMonth());
+  const [agendaSelectedDate, setAgendaSelectedDate] = useState(() => formatDateISO(new Date()));
   const [bookingFilter, setBookingFilter] = useState<'upcoming' | 'pending_deposit' | 'all' | 'canceled'>('upcoming');
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<BookingRecord | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [newBookingOpen, setNewBookingOpen] = useState(false);
+  const [newBookingPrefill, setNewBookingPrefill] = useState<OwnerBookingPrefill | undefined>(undefined);
 
   // Service modal
   const [srvModalOpen, setSrvModalOpen] = useState(false);
@@ -134,6 +149,7 @@ export function MicroAppManagePage() {
         setServices(foundApp.services ?? DEFAULT_SERVICES);
         setWeeklySchedule(normalizeWeeklySchedule(foundApp.weeklySchedule));
         setBlockedDates(foundApp.blockedDates ?? []);
+        setDateOverrides(normalizeDateOverrides(foundApp.dateOverrides));
         setBookings(ownerBookings);
       }
     } finally {
@@ -158,6 +174,7 @@ export function MicroAppManagePage() {
     nextSchedule = weeklySchedule,
     nextBlocked = blockedDates,
     nextBuffer = bufferMinutes,
+    nextOverrides = dateOverrides,
   ) => {
     if (!app || !profile) return;
     setSaving(true);
@@ -177,6 +194,7 @@ export function MicroAppManagePage() {
         services: nextServices,
         weeklySchedule: nextSchedule,
         blockedDates: nextBlocked,
+        dateOverrides: nextOverrides,
         status: app.status,
       });
       setApp((prev) =>
@@ -193,6 +211,7 @@ export function MicroAppManagePage() {
               coverUrl,
               theme,
               depositConfig,
+              dateOverrides: nextOverrides,
             }
           : prev,
       );
@@ -402,6 +421,30 @@ export function MicroAppManagePage() {
     .filter((b) => b.date >= todayISO)
     .reduce((acc, b) => acc + (b.price || 0), 0);
 
+  const openNewBooking = (prefill?: OwnerBookingPrefill) => {
+    setNewBookingPrefill(prefill);
+    setNewBookingOpen(true);
+  };
+
+  const handleOwnerBookingCreated = (created: BookingRecord) => {
+    setBookings((prev) =>
+      [...prev, created].sort(
+        (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+      ),
+    );
+    showToast('Turno agendado y guardado en tu Agenda');
+  };
+
+  const bookingsByDate = useMemo(() => {
+    const map: Record<string, BookingRecord[]> = {};
+    for (const b of bookings) {
+      if (b.status === 'canceled') continue;
+      if (!map[b.date]) map[b.date] = [];
+      map[b.date].push(b);
+    }
+    return map;
+  }, [bookings]);
+
   const visibleBookings = bookings.filter((b) => {
     if (bookingFilter === 'upcoming') {
       return (b.status === 'confirmed' || b.status === 'pending_deposit') && b.date >= todayISO;
@@ -488,19 +531,29 @@ export function MicroAppManagePage() {
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">Agenda de Turnos</h1>
                 <p className="text-sm text-slate-600 mt-1">
-                  Administrá las reservas entrantes desde tu enlace público y escribile directo a tus clientes.
+                  Administrá reservas, agendá la próxima sesión al terminar y enviá confirmaciones por mail y WhatsApp.
                 </p>
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold self-start ${
-                  app.status === 'active'
-                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                    : 'bg-slate-100 border-slate-200 text-slate-600'
-                }`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${app.status === 'active' ? 'bg-[#10B981]' : 'bg-slate-400'}`} />
-                {app.status === 'active' ? 'Micro-App Activa' : 'Micro-App Pausada'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5 self-start">
+                <button
+                  type="button"
+                  onClick={() => openNewBooking({ date: agendaSelectedDate })}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  <span>Nuevo turno</span>
+                </button>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold ${
+                    app.status === 'active'
+                      ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                      : 'bg-slate-100 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${app.status === 'active' ? 'bg-[#10B981]' : 'bg-slate-400'}`} />
+                  {app.status === 'active' ? 'Micro-App Activa' : 'Micro-App Pausada'}
+                </span>
+              </div>
             </div>
 
             {/* 4 KPI Cards */}
@@ -538,35 +591,241 @@ export function MicroAppManagePage() {
               </div>
             </div>
 
-            {/* Filter Pills */}
-            <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-white border border-[#E2E8F0]">
-              {(
-                [
-                  { id: 'upcoming', label: 'Próximos' },
-                  { id: 'pending_deposit', label: 'Pendientes de seña' },
-                  { id: 'all', label: 'Todos' },
-                  { id: 'canceled', label: 'Cancelados' },
-                ] as const
-              ).map((f) => (
+            {/* Agenda View Switcher + Filter Pills */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="inline-flex items-center p-1 rounded-xl bg-white border border-[#E2E8F0] self-start shadow-xs">
                 <button
-                  key={f.id}
                   type="button"
-                  onClick={() => setBookingFilter(f.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                    bookingFilter === f.id ? 'bg-blue-50 text-[#2563EB]' : 'text-slate-600 hover:text-[#0F172A]'
+                  onClick={() => setAgendaView('list')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    agendaView === 'list' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-slate-600 hover:text-[#0F172A]'
                   }`}
                 >
-                  <span>{f.label}</span>
-                  {f.id === 'pending_deposit' && pendingDepositCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                      {pendingDepositCount}
-                    </span>
-                  )}
+                  <List className="w-3.5 h-3.5" />
+                  <span>Lista</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setAgendaView('calendar')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    agendaView === 'calendar' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-slate-600 hover:text-[#0F172A]'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  <span>Calendario mensual</span>
+                </button>
+              </div>
+
+              {agendaView === 'list' && (
+                <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-white border border-[#E2E8F0] self-start">
+                  {(
+                    [
+                      { id: 'upcoming', label: 'Próximos' },
+                      { id: 'pending_deposit', label: 'Pendientes de seña' },
+                      { id: 'all', label: 'Todos' },
+                      { id: 'canceled', label: 'Cancelados' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setBookingFilter(f.id)}
+                      className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        bookingFilter === f.id ? 'bg-blue-50 text-[#2563EB]' : 'text-slate-600 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      {f.id === 'pending_deposit' && pendingDepositCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          {pendingDepositCount}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Table */}
+            {agendaView === 'calendar' ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-bold text-[#0F172A]">Calendario de reservas</h2>
+                      <p className="text-xs text-slate-500">
+                        Navegá mes a mes a largo plazo y tocá cualquier fecha para ver o agendar turnos.
+                      </p>
+                    </div>
+                  </div>
+                  <MonthCalendarGrid
+                    year={agendaCalYear}
+                    month={agendaCalMonth}
+                    selectedDate={agendaSelectedDate}
+                    todayISO={todayISO}
+                    onPrevMonth={() => {
+                      if (agendaCalMonth === 0) {
+                        setAgendaCalYear((y) => y - 1);
+                        setAgendaCalMonth(11);
+                      } else {
+                        setAgendaCalMonth((m) => m - 1);
+                      }
+                    }}
+                    onNextMonth={() => {
+                      if (agendaCalMonth === 11) {
+                        setAgendaCalYear((y) => y + 1);
+                        setAgendaCalMonth(0);
+                      } else {
+                        setAgendaCalMonth((m) => m + 1);
+                      }
+                    }}
+                    onGoToday={() => {
+                      const d = new Date();
+                      setAgendaCalYear(d.getFullYear());
+                      setAgendaCalMonth(d.getMonth());
+                      setAgendaSelectedDate(todayISO);
+                    }}
+                    onSelectDate={setAgendaSelectedDate}
+                    getDayTone={(iso) => {
+                      const dayList = bookingsByDate[iso] || [];
+                      if (dayList.length > 0) return 'busy';
+                      const res = resolveScheduleForDate(iso, weeklySchedule, blockedDates, dateOverrides);
+                      if (!res.schedule.enabled) return 'closed';
+                      if (res.source === 'override') return 'override';
+                      return 'default';
+                    }}
+                    renderDayMeta={(iso) => {
+                      const dayList = bookingsByDate[iso] || [];
+                      if (dayList.length === 0) return null;
+                      const hasPending = dayList.some((x) => x.status === 'pending_deposit');
+                      const isSel = iso === agendaSelectedDate;
+                      return (
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full truncate ${
+                            isSel
+                              ? 'bg-white/20 text-white'
+                              : hasPending
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#10B981]/15 text-[#065F46]'
+                          }`}
+                        >
+                          {dayList.length} {dayList.length === 1 ? 'turno' : 'turnos'}
+                        </span>
+                      );
+                    }}
+                  />
+                </div>
+
+                {/* Selected Day Bookings Sidebar */}
+                <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                        Turnos del día
+                      </span>
+                      <h3 className="text-lg font-bold text-[#0F172A] font-mono mt-0.5">{agendaSelectedDate}</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openNewBooking({ date: agendaSelectedDate })}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Agendar aquí</span>
+                    </button>
+                  </div>
+
+                  {(bookingsByDate[agendaSelectedDate] || []).length === 0 ? (
+                    <div className="p-6 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center space-y-2">
+                      <p className="text-xs font-semibold text-[#0F172A]">Sin turnos agendados este día</p>
+                      <p className="text-[11px] text-slate-500">
+                        Tocá <strong>Agendar aquí</strong> para cargar un turno manual o programar una próxima sesión.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(bookingsByDate[agendaSelectedDate] || []).map((b) => (
+                        <div
+                          key={b.id}
+                          className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-mono font-bold text-[#2563EB]">
+                                {b.startTime} - {b.endTime} hs
+                              </p>
+                              <p className="text-sm font-bold text-[#0F172A]">{b.clientName}</p>
+                              <p className="text-xs text-slate-500">
+                                {b.serviceName} · {formatARS(b.price)} ARS
+                              </p>
+                            </div>
+                            {b.status === 'pending_deposit' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">
+                                Pend. seña
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[10px] font-bold shrink-0">
+                                Confirmado
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => openNewBooking({ fromBooking: b })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-[11px] font-bold cursor-pointer"
+                            >
+                              <CalendarPlus className="w-3.5 h-3.5" />
+                              <span>Próxima sesión</span>
+                            </button>
+                            {b.status === 'pending_deposit' && (
+                              <button
+                                type="button"
+                                disabled={confirmingId === b.id}
+                                onClick={() => handleConfirmDeposit(b)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Confirmar seña</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setRescheduleTarget(b)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-slate-700 hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer"
+                            >
+                              <CalendarClock className="w-3.5 h-3.5" />
+                              <span>Mover</span>
+                            </button>
+                            <a
+                              href={buildWhatsAppUrl(
+                                b.clientPhone,
+                                `Hola ${b.clientName}! Te confirmamos tu turno en ${app.name} de ${b.serviceName} para el ${b.date} a las ${b.startTime} hs. ¡Te esperamos!`,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-[11px] font-semibold"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WhatsApp</span>
+                            </a>
+                            <button
+                              type="button"
+                              disabled={cancelingId === b.id}
+                              onClick={() => handleCancelBooking(b)}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-slate-500 hover:text-rose-600 cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+            /* Table */
             <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-xs">
               {visibleBookings.length === 0 ? (
                 <div className="p-10 text-center space-y-2">
@@ -649,6 +908,17 @@ export function MicroAppManagePage() {
                               {b.status !== 'canceled' && (
                                 <button
                                   type="button"
+                                  onClick={() => openNewBooking({ fromBooking: b })}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-xs font-semibold cursor-pointer"
+                                  title="Agendar próximo turno para este cliente"
+                                >
+                                  <CalendarPlus className="w-3.5 h-3.5" />
+                                  <span>Próxima sesión</span>
+                                </button>
+                              )}
+                              {b.status !== 'canceled' && (
+                                <button
+                                  type="button"
                                   onClick={() => setRescheduleTarget(b)}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer"
                                 >
@@ -661,7 +931,7 @@ export function MicroAppManagePage() {
                                   b.clientPhone,
                                   b.status === 'pending_deposit'
                                     ? `Hola ${b.clientName}, te escribimos de ${app.name} por tu turno de ${b.serviceName} (${b.date} ${b.startTime} hs). Quedamos atentos al comprobante de seña (${formatARS(b.depositAmount ?? 0)} ARS) para confirmarlo.`
-                                    : `Hola ${b.clientName}, te escribimos de ${app.name} por tu turno de ${b.serviceName} el ${b.date} a las ${b.startTime} hs.`,
+                                    : `Hola ${b.clientName}! Te confirmamos tu turno en ${app.name} de ${b.serviceName} para el ${b.date} a las ${b.startTime} hs. ¡Te esperamos!`,
                                 )}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -689,6 +959,7 @@ export function MicroAppManagePage() {
                 </div>
               )}
             </div>
+            )}
           </div>
         )}
 
@@ -798,6 +1069,7 @@ export function MicroAppManagePage() {
           <ScheduleEditor
             weeklySchedule={weeklySchedule}
             blockedDates={blockedDates}
+            dateOverrides={dateOverrides}
             newBlockedDate={newBlockedDate}
             todayISO={todayISO}
             bufferMinutes={bufferMinutes}
@@ -805,6 +1077,7 @@ export function MicroAppManagePage() {
             sampleServiceName={services[0]?.name}
             saving={saving}
             onChangeSchedule={setWeeklySchedule}
+            onChangeDateOverrides={setDateOverrides}
             onChangeBufferMinutes={setBufferMinutes}
             onChangeNewBlockedDate={setNewBlockedDate}
             onAddBlockedDate={handleAddBlockedDate}
@@ -951,11 +1224,35 @@ export function MicroAppManagePage() {
         )}
       </main>
 
+      {/* Owner New Booking / Next Session Modal */}
+      {newBookingOpen && (
+        <OwnerNewBookingModal
+          appId={app.id}
+          appName={name || app.name}
+          slug={app.slug}
+          ownerId={app.ownerId}
+          services={services}
+          weeklySchedule={weeklySchedule}
+          blockedDates={blockedDates}
+          dateOverrides={dateOverrides}
+          bufferMinutes={bufferMinutes}
+          depositConfig={depositConfig}
+          calendarConnected={Boolean(app.calendarConnected)}
+          existingBookings={bookings}
+          todayISO={todayISO}
+          prefill={newBookingPrefill}
+          onClose={() => setNewBookingOpen(false)}
+          onCreated={handleOwnerBookingCreated}
+        />
+      )}
+
       {/* Reschedule Booking Modal */}
       {rescheduleTarget && (
         <RescheduleBookingModal
           booking={rescheduleTarget}
           weeklySchedule={weeklySchedule}
+          blockedDates={blockedDates}
+          dateOverrides={dateOverrides}
           bufferMinutes={bufferMinutes}
           calendarConnected={Boolean(app.calendarConnected)}
           saving={rescheduling}

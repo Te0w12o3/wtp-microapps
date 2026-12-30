@@ -50,4 +50,15 @@ Esta guía conecta el frontend y las Vercel Serverless Functions (`/api`) para h
    - `BREVO_API_KEY` = tu clave generada
    - `BREVO_SENDER_EMAIL` = el email verificado en Brevo
    - `BREVO_SENDER_NAME` = `WTP Turnos`
-4. Al reservar (o al aprobar una seña), `/api/bookings/send-confirmation` enviará automáticamente el mail al cliente y el aviso al dueño.
+4. Al reservar (o al aprobar una seña o reprogramar), `/api/bookings/send-confirmation` enviará automáticamente el mail al cliente y el aviso al dueño.
+
+---
+
+## 6. WhatsApp Automático Transaccional (Opcional — Brevo WhatsApp Business API)
+Si querés que además del mail salga un WhatsApp automático al cliente sin tocar ningún botón:
+1. En Brevo → **Campañas / Transaccional → WhatsApp**, conectá un número de **WhatsApp Business API** (puede ser un número oficial de **WTP Turnos** para todos los negocios, así los dueños no pierden su WhatsApp Business del celular).
+2. Creá y aprobá en Brevo una plantilla tipo **Utilidad** con los parámetros `CLIENT_NAME`, `BUSINESS_NAME`, `SERVICE_NAME`, `DATE`, `TIME`, `STATUS` y copiá su **Template ID** numérico.
+3. Cargá en Vercel:
+   - `BREVO_WHATSAPP_SENDER` = número conectado con código país (ej. `5491155554444`)
+   - `BREVO_WHATSAPP_TEMPLATE_ID` = ID numérico de la plantilla aprobada
+4. Al redesplegar, cada reserva, seña aprobada o reprogramación mandará mail + WhatsApp automáticamente.

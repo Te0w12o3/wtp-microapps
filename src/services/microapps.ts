@@ -37,6 +37,7 @@ export interface DaySchedule {
 }
 
 export type WeeklySchedule = Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', DaySchedule>;
+export type DateScheduleOverrides = Record<string, DaySchedule>;
 
 export interface DepositConfig {
   enabled: boolean;
@@ -62,6 +63,7 @@ export interface MicroAppItem {
   services?: AppointmentService[];
   weeklySchedule?: WeeklySchedule;
   blockedDates?: string[];
+  dateOverrides?: DateScheduleOverrides;
   calendarConnected?: boolean;
   depositConfig?: DepositConfig;
   logoUrl?: string;
@@ -164,6 +166,36 @@ export const DEFAULT_WEEKLY_SCHEDULE: WeeklySchedule = {
 };
 
 const TIME_RE = /^[0-9]{2}:[0-9]{2}$/;
+const ISO_DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+export function normalizeDateOverrides(raw?: Record<string, Partial<DaySchedule>>): DateScheduleOverrides {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: DateScheduleOverrides = {};
+  const keys = Object.keys(raw)
+    .filter((k) => ISO_DATE_RE.test(k))
+    .sort()
+    .slice(0, 120);
+  for (const k of keys) {
+    const entry = raw[k];
+    if (!entry) continue;
+    const enabled = Boolean(entry.enabled);
+    const validRanges = Array.isArray(entry.ranges)
+      ? entry.ranges
+          .filter((r) => r && TIME_RE.test(r.start) && TIME_RE.test(r.end))
+          .slice(0, 6)
+          .map((r) => ({ start: r.start, end: r.end }))
+      : [];
+    result[k] = {
+      enabled,
+      ranges: enabled
+        ? validRanges.length > 0
+          ? validRanges
+          : [{ start: '09:00', end: '13:00' }]
+        : validRanges,
+    };
+  }
+  return result;
+}
 
 export function normalizeDaySchedule(
   raw: Partial<DaySchedule> | undefined,
@@ -252,6 +284,7 @@ export async function createMicroApp(input: {
     services: DEFAULT_SERVICES,
     weeklySchedule: DEFAULT_WEEKLY_SCHEDULE,
     blockedDates: [] as string[],
+    dateOverrides: {} as DateScheduleOverrides,
     calendarConnected: false,
     depositConfig: DEFAULT_DEPOSIT_CONFIG,
     logoUrl: '',
@@ -317,6 +350,7 @@ export async function getMicroAppById(appId: string): Promise<MicroAppItem | nul
     services: data.services ?? DEFAULT_SERVICES,
     weeklySchedule: normalizeWeeklySchedule(data.weeklySchedule),
     blockedDates: data.blockedDates ?? [],
+    dateOverrides: normalizeDateOverrides(data.dateOverrides),
     calendarConnected: data.calendarConnected ?? false,
     depositConfig: normalizeDepositConfig(data.depositConfig),
     logoUrl: data.logoUrl ?? '',
@@ -340,6 +374,7 @@ export async function updateMicroAppConfig(
     services: AppointmentService[];
     weeklySchedule: WeeklySchedule;
     blockedDates: string[];
+    dateOverrides?: DateScheduleOverrides;
     status: 'draft' | 'active' | 'paused';
     depositConfig?: DepositConfig;
     logoUrl?: string;
@@ -362,6 +397,9 @@ export async function updateMicroAppConfig(
     services: partial.services,
     weeklySchedule: normalizeWeeklySchedule(partial.weeklySchedule),
     blockedDates: partial.blockedDates,
+    ...(partial.dateOverrides !== undefined
+      ? { dateOverrides: normalizeDateOverrides(partial.dateOverrides) }
+      : {}),
     status: partial.status,
     ...(partial.depositConfig !== undefined
       ? { depositConfig: normalizeDepositConfig(partial.depositConfig) }

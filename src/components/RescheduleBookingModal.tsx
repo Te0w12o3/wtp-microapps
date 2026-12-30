@@ -2,19 +2,21 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, CalendarClock, Loader2, Mail, X } from 'lucide-react';
 import {
   generateAvailableSlots,
-  getLocalDayOfWeek,
   getOccupiedRanges,
   hasRangeOverlap,
   minutesToTime,
+  resolveScheduleForDate,
   timeToMinutes,
   type BookingRecord,
   type TimeRange,
 } from '../services/appointments';
-import type { WeeklySchedule } from '../services/microapps';
+import type { DateScheduleOverrides, WeeklySchedule } from '../services/microapps';
 
 interface RescheduleBookingModalProps {
   booking: BookingRecord;
   weeklySchedule: WeeklySchedule;
+  blockedDates: string[];
+  dateOverrides: DateScheduleOverrides;
   bufferMinutes: number;
   calendarConnected: boolean;
   saving: boolean;
@@ -25,6 +27,8 @@ interface RescheduleBookingModalProps {
 export function RescheduleBookingModal({
   booking,
   weeklySchedule,
+  blockedDates,
+  dateOverrides,
   bufferMinutes,
   calendarConnected,
   saving,
@@ -56,11 +60,15 @@ export function RescheduleBookingModal({
             : ranges;
         setOccupiedOther(filtered);
 
-        const dayKey = getLocalDayOfWeek(newDate);
-        const dayCfg = weeklySchedule[dayKey];
-        if (dayCfg?.enabled) {
+        const resolved = resolveScheduleForDate(
+          newDate,
+          weeklySchedule,
+          blockedDates,
+          dateOverrides,
+        );
+        if (resolved.schedule.enabled) {
           const slots = generateAvailableSlots(
-            dayCfg,
+            resolved.schedule,
             booking.durationMin,
             bufferMinutes,
             filtered,
@@ -78,7 +86,7 @@ export function RescheduleBookingModal({
     return () => {
       canceled = true;
     };
-  }, [booking, newDate, weeklySchedule, bufferMinutes, calendarConnected]);
+  }, [booking, newDate, weeklySchedule, blockedDates, dateOverrides, bufferMinutes, calendarConnected]);
 
   const validTime = /^[0-9]{2}:[0-9]{2}$/.test(newStartTime);
   const newEndLabel = validTime

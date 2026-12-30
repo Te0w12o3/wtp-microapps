@@ -44,6 +44,7 @@ rules_version = '2';
 //   - services: list (optional, size <= 50)
 //   - weeklySchedule: map (optional, keys <= 20)
 //   - blockedDates: list (optional, size <= 100)
+//   - dateOverrides: map (optional, keys <= 120, YYYY-MM-DD -> DaySchedule)
 //   - calendarConnected: bool (optional)
 //   - depositConfig: map (optional, keys: enabled, type, value, alias, cbu, holderName, instructions)
 //   - logoUrl: string (optional, size 0..150000)
@@ -69,6 +70,7 @@ rules_version = '2';
 //   - services: list (optional, size <= 50)
 //   - weeklySchedule: map (optional, keys <= 20)
 //   - blockedDates: list (optional, size <= 100)
+//   - dateOverrides: map (optional, keys <= 120, YYYY-MM-DD -> DaySchedule)
 //   - calendarConnected: bool (optional)
 //   - depositConfig: map (optional, keys: enabled, type, value, alias, cbu, holderName, instructions)
 //   - logoUrl: string (optional, size 0..150000)
@@ -235,6 +237,7 @@ service cloud.firestore {
              (!('services' in data) || (data.services is list && data.services.size() <= 50)) &&
              (!('weeklySchedule' in data) || (data.weeklySchedule is map && data.weeklySchedule.keys().size() <= 20)) &&
              (!('blockedDates' in data) || (data.blockedDates is list && data.blockedDates.size() <= 100)) &&
+             (!('dateOverrides' in data) || (data.dateOverrides is map && data.dateOverrides.keys().size() <= 120)) &&
              (!('calendarConnected' in data) || data.calendarConnected is bool) &&
              (!('depositConfig' in data) || isValidDepositConfig(data.depositConfig)) &&
              (!('logoUrl' in data) || validStringLength(data.logoUrl, 0, 150000)) &&
@@ -268,6 +271,7 @@ service cloud.firestore {
         'services',
         'weeklySchedule',
         'blockedDates',
+        'dateOverrides',
         'calendarConnected',
         'depositConfig',
         'logoUrl',
@@ -308,6 +312,7 @@ service cloud.firestore {
         'services',
         'weeklySchedule',
         'blockedDates',
+        'dateOverrides',
         'calendarConnected',
         'depositConfig',
         'logoUrl',
