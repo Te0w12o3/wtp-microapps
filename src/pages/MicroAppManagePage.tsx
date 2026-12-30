@@ -379,6 +379,16 @@ export function MicroAppManagePage() {
     }
   };
 
+  const bookingsByDate = useMemo(() => {
+    const map: Record<string, BookingRecord[]> = {};
+    for (const b of bookings) {
+      if (b.status === 'canceled') continue;
+      if (!map[b.date]) map[b.date] = [];
+      map[b.date].push(b);
+    }
+    return map;
+  }, [bookings]);
+
   const copyPublicUrl = () => {
     if (!app) return;
     navigator.clipboard.writeText(`${window.location.origin}/r/${app.slug}`);
@@ -434,16 +444,6 @@ export function MicroAppManagePage() {
     );
     showToast('Turno agendado y guardado en tu Agenda');
   };
-
-  const bookingsByDate = useMemo(() => {
-    const map: Record<string, BookingRecord[]> = {};
-    for (const b of bookings) {
-      if (b.status === 'canceled') continue;
-      if (!map[b.date]) map[b.date] = [];
-      map[b.date].push(b);
-    }
-    return map;
-  }, [bookings]);
 
   const visibleBookings = bookings.filter((b) => {
     if (bookingFilter === 'upcoming') {
